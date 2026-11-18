@@ -36,7 +36,12 @@ nav a{padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--mute
 nav a[aria-current="page"]{background:var(--accent-soft);color:var(--fg)}
 .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);min-width:0}
 .who img{width:26px;height:26px;border-radius:50%}
-.who input{width:84px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-family:var(--font-data);text-transform:uppercase}
+.who input{width:160px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.gate{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:16px;padding:14px;border:2px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+.gate label.f{flex:1;min-width:200px;color:var(--fg);font-weight:600;font-size:14px}
+.gate .err{flex-basis:100%;min-height:0}
+.ex td:first-child{font-weight:400;white-space:normal}
+.ex td:last-child{font-size:13px;white-space:nowrap}
 main{padding-block:20px 60px}
 .notice{padding:10px 14px;border-radius:var(--r);background:var(--mix-soft);border:1px solid var(--line);margin-bottom:16px;font-size:14px}
 .notice.info{background:var(--accent-soft)}
@@ -138,14 +143,14 @@ table.data td.num{text-align:right;font-family:var(--font-data);font-variant-num
     <div class="brand">NC Food Access Labeling<small>Google reviews of NC grocery stores · five dimensions of access</small></div>
     <nav id="nav">
       <a href="#start">Start here</a>
-      <a href="#reviews">Label reviews</a>
-      <a href="#topics">Check topics</a>
+      <a href="#reviews" data-mode="reviews">Label reviews</a>
+      <a href="#topics" data-mode="topics">Check topics</a>
       <a href="#results" id="navResults" hidden>Results</a>
     </nav>
     <div class="who" id="who">
       <img id="avatar" alt="" hidden>
-      <label for="code">Your initials</label>
-      <input id="code" maxlength="6" autocomplete="off" placeholder="e.g. SS">
+      <label for="code">Your name</label>
+      <input id="code" maxlength="40" autocomplete="name" placeholder="First Last">
     </div>
   </div>
 </header>
@@ -157,32 +162,63 @@ table.data td.num{text-align:right;font-family:var(--font-data);font-variant-num
   <section id="v-start">
     <div class="cols">
       <div class="panel">
-        <h2>What this is</h2>
-        <p>We're turning Google reviews into food-access scores for every grocery store in North Carolina. A model sorts each review into the <b>five dimensions of access</b> below. Your labels check whether it does that correctly. There are two tasks. You can do them in either order, stop at any time and come back. <b>Every answer saves to your account as you go.</b></p>
-        <p class="muted">You won't see other raters' labels, and they won't see yours. Comparing independent labels is how we measure agreement.</p>
-        <h3>Task 1 · Label reviews <span class="muted">(260 reviews, each labeled by 5 people)</span></h3>
-        <p>Read one review at a time. For each dimension, say whether the review talks about it, and whether positively or negatively. These labels are the answer key every method gets graded against.</p>
-        <p>The reviews are shared out among everyone. The page gives you the next review that still needs raters. Label as many as you can (about 30 seconds each). When every review has 5 raters, the page tells you you're done.</p>
-        <h3>Task 2 · Check topics <span class="muted">(83 topics in about 25 groups, about 1.5–2 hours)</span></h3>
-        <p>The model grouped all 975,000 reviews into 83 topics. For each group of similar topics, read the keywords and example reviews. Mark topics that are too vague to use, move any that are in the wrong group, then score the group 0–3 on each dimension. This decides which reviews count toward store scores.</p>
-        <h3>Task 3 · Check sentence topics <span class="muted">(optional; 83 topics in 30 groups, about 1.5 hours)</span></h3>
-        <p>The improved pipeline splits reviews into sentences and groups those into their own 83 topics. Checking them works exactly like Task 2. Switch to "Sentence topics" at the top of the Check topics page.</p>
-        <div class="row" style="margin-top:14px">
-          <a class="btn primary" href="#reviews">Start labeling reviews</a>
-          <a class="btn" href="#topics">Start checking topics</a>
+        <div data-mode="topics">
+        <h2>Goal</h2>
+        <p>The model grouped 975,000 reviews into 83 topics. Decide which topics count toward store scores, and which dimensions each one is about.</p>
+        <h3>Steps</h3>
+        <ol>
+          <li>Type your name below and press Start.</li>
+          <li>Pick a group on the left. Read each topic's keywords and example reviews.</li>
+          <li>Mark a topic <b>invalid</b> if it has no real subject (pure praise, place or brand names). Move topics that sit in the wrong group.</li>
+          <li>Score the group <b>0–3 on each dimension</b> by what the reviews are <i>about</i>, not whether they're positive.</li>
+          <li>Look hardest at <b>Topic 0</b> (58,000 reviews about "the grocery store").</li>
+        </ol>
+        <p class="muted">About 25 groups, roughly 1 to 1.5 hours. Progress saves as you go.</p>
+        </div>
+        <div data-mode="reviews">
+        <h2>Goal</h2>
+        <p>We score every grocery store in North Carolina on five kinds of food access, based on what its Google reviews talk about. A model does the sorting. <b>Your labels are the answer key we check the model against.</b></p>
+        <h3>Things to consider</h3>
+        <ul>
+          <li><b>Label what the review talks about</b>, not the star rating or what you guess the store is like.</li>
+          <li><b>One review can cover several dimensions.</b> Mark every one it mentions. Leave the rest as "Not discussed".</li>
+          <li><b>Tone is per dimension:</b> positive, negative, or mixed (both, or a neutral mention).</li>
+          <li><b>Praise with no subject</b> ("Great store!") → tick <i>No access content</i>.</li>
+          <li><b>Unsure?</b> Pick your best answer and set "How sure are you?" to low. Don't overthink it: about 30 seconds per review.</li>
+          <li><b>Work on your own.</b> Don't compare answers. We measure how much independent raters agree.</li>
+          <li>Every answer saves as you go. Stop any time and come back on the same account.</li>
+        </ul>
+        <h3>What to do</h3>
+        <ol>
+          <li>Type your name below and press Start.</li>
+          <li><b>Label reviews.</b> The page hands you the next review that still needs raters. Do as many as you can.</li>
+        </ol>
+        </div>
+        <div class="gate">
+          <label class="f" for="gname">Your name<input id="gname" maxlength="40" autocomplete="name" placeholder="First Last"></label>
+          <button class="btn primary" id="gstart" type="button">Start labeling</button>
+          <span class="err" id="gerr"></span>
         </div>
       </div>
       <div class="panel">
         <h2>The five dimensions</h2>
         <table class="dimtable" id="dimtable"></table>
-        <h3>Judgement calls (so raters agree)</h3>
-        <ul>
-          <li>Selection, variety, "has everything" → <b>Availability</b></li>
-          <li>Checkout lines, registers, pickup, delivery, layout, finding items → <b>Accommodation</b></li>
-          <li>Rude, friendly or helpful staff; clean or dirty; fresh or rotten → <b>Acceptability</b></li>
-          <li>"Close to home", parking, getting in → <b>Accessibility</b>. "Wish there was one near me" → <b>Availability</b></li>
-          <li>"Great store!" talks about no dimension at all.</li>
-        </ul>
+        <div data-mode="reviews">
+        <h3>Examples</h3>
+        <table class="dimtable ex">
+          <tr><td>"Shelves were half empty and they never have oat milk."</td><td>Availability <b>−</b></td></tr>
+          <tr><td>"Huge selection, they have everything."</td><td>Availability <b>+</b></td></tr>
+          <tr><td>"Wish there was one closer to my neighborhood."</td><td>Availability <b>−</b></td></tr>
+          <tr><td>"Easy parking and right on the bus line."</td><td>Accessibility <b>+</b></td></tr>
+          <tr><td>"Only two registers open, the line took forever."</td><td>Accommodation <b>−</b></td></tr>
+          <tr><td>"They take EBT and pickup is always on time."</td><td>Accommodation <b>+</b></td></tr>
+          <tr><td>"Prices are high, but the produce is always fresh."</td><td>Affordability <b>−</b><br>Acceptability <b>+</b></td></tr>
+          <tr><td>"Cashier was rude and the floors were sticky."</td><td>Acceptability <b>−</b></td></tr>
+          <tr><td>"Some days the meat is fresh, some days it isn't."</td><td>Acceptability <b>mixed</b></td></tr>
+          <tr><td>"Great store, love it!"</td><td>No access content</td></tr>
+        </table>
+        <p class="muted" style="font-size:13px">Tricky ones: selection and "wish there was one near me" are <b>Availability</b>. Checkout lines and pickup are <b>Accommodation</b>. Staff, cleanliness and freshness are <b>Acceptability</b>.</p>
+        </div>
         <div class="row" style="margin-top:14px;gap:28px" id="myprogress"></div>
       </div>
     </div>
@@ -289,6 +325,10 @@ table.data td.num{text-align:right;font-family:var(--font-data);font-variant-num
 <script src="data.js"></script>
 <script src="data_b2.js"></script>
 <script>
+/* Two pages from this one file. topic_check.html is generated with MODE="topics":
+   sed -e 's/^const MODE="reviews";/const MODE="topics";/' -e 's#<title>NC Food Access Labeling</title>#<title>NC Topic Check</title>#' labeler.html > topic_check.html */
+const MODE="reviews";
+document.querySelectorAll("[data-mode]").forEach(e=>{e.hidden=e.dataset.mode!==MODE});
 const DIMS=["Availability","Accessibility","Accommodation","Affordability","Acceptability"];
 const DEF={
   Availability:"Is the food there? Stock, empty or full shelves, selection and variety, items the store doesn't carry, wanting a store in the area.",
@@ -332,6 +372,7 @@ $("dimtable").append(...DIMS.map(d=>h("tr",{},h("td",{},d),h("td",{class:"muted"
 /* ---------- routing ---------- */
 const VIEWS=["start","reviews","topics","results"];
 function route(){let v=(location.hash||"#start").slice(1);if(!VIEWS.includes(v)||(v==="results"&&!S.admin))v="start";
+  if((v==="reviews"||v==="topics")&&(v!==MODE||!myCode()))v="start"; /* this page's task only, and only once a name is saved */
   for(const x of VIEWS)$("v-"+x).hidden=x!==v;
   for(const a of $("nav").querySelectorAll("a"))a.setAttribute("aria-current",a.getAttribute("href")==="#"+v?"page":"false");
   if(v==="reviews"){S.shownAt=Date.now()}
@@ -343,18 +384,24 @@ function setStatus(msg,kind){const s=$("status");if(!msg){s.hidden=true;return}s
 
 /* ---------- rater code ---------- */
 function myCode(){return (S.gold.code||S.tops.a.code||S.tops.b2.code||"").trim()}
-$("code").addEventListener("change",async e=>{
-  const code=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");e.target.value=code;
-  if(!code||!S.db||!S.uid)return;
+function cleanName(v){return String(v||"").replace(/\s+/g," ").trim().slice(0,40)}
+/* returns "" on success, else a message for the rater */
+async function setName(raw){
+  const code=cleanName(raw);
+  if(code.length<2)return "Type your name first.";
+  if(code===myCode())return "";
+  if(!S.db||!S.uid)return "Still connecting. Try again in a few seconds.";
+  if(!S.writable)return "This page is view-only for you, so labels can't be saved. Ask Suyash to add you by email.";
+  try{await writeGold({code});await writeTop({code})}
+  catch(err){writeFailed(err);return "Couldn't save your name. See the message at the top."}
   S.gold.code=code;S.tops.a.code=code;S.tops.b2.code=code;
-  try{
-    await writeGold({code});
-    await writeTop({code});
-    if(S.writable)setStatus("");
-    renderAll();
-  }catch(err){writeFailed(err)}
-});
-function needCode(){if(myCode())return false;$("code").focus();return true}
+  setStatus("");renderAll();return "";
+}
+$("code").addEventListener("change",async e=>{const m=await setName(e.target.value);if(m){setStatus(m);e.target.value=myCode()}});
+$("gstart").onclick=async()=>{const b=$("gstart");b.disabled=true;const m=await setName($("gname").value);b.disabled=false;
+  $("gerr").textContent=m;if(!m){location.hash="#"+MODE;route();renderAll()}};
+$("gname").addEventListener("keydown",e=>{if(e.key==="Enter")$("gstart").click()});
+function needCode(){if(myCode())return false;location.hash="#start";route();$("gname").focus();return true}
 
 /* ---------- db writes ---------- */
 function goldRef(){return S.db.doc("gold/"+S.uid)}
@@ -413,7 +460,7 @@ $("rprev").onclick=()=>rGo(S.ri-1);
 $("rnext").onclick=()=>rGo(S.ri+1);
 $("rnextun").onclick=()=>{const i=rNextUnlabeled();if(i>=0)rGo(i);else renderReviews()};
 async function rSave(){
-  if(needCode()){$("rerr").textContent="Type your initials at the top right first.";return}
+  if(needCode())return;
   const D=S.rdraft,any=DIMS.some(d=>D.v[d]);
   if(D.none&&any){$("rerr").textContent="You ticked 'No access content' and also marked a dimension. Untick one.";return}
   if(!D.none&&!any&&!D.other.trim()){$("rerr").textContent="Mark at least one dimension, write an Other subject, or tick 'No access content'.";return}
@@ -482,7 +529,7 @@ function renderTopics(){
 }
 async function tSave(){
   const err=m=>{$("terr").textContent=m};
-  if(needCode())return err("Type your initials at the top right first.");
+  if(needCode())return;
   const D=S.tdraft,G=D.g;
   for(const[t,d]of Object.entries(D.topics)){
     if(d.status==="invalid"&&!d.reason)return err("Topic "+t+" is invalid. Pick a reason.");
@@ -522,6 +569,8 @@ function topicRows(doc){
 /* ================= START page progress ================= */
 function renderStart(){
   const n=Object.keys(S.gold.labels).length,GS=groupsNow(),g=GS.filter(x=>["done","inv"].includes(gState(x))).length;
+  if(document.activeElement!==$("gname")&&myCode())$("gname").value=myCode();
+  $("gstart").textContent=myCode()?"Continue labeling":"Start labeling";
   $("myprogress").replaceChildren(h("div",{class:"stat"},h("b",{class:"mono"},n+" / "+REVIEWS.length),"reviews you've labeled"),h("div",{class:"stat"},h("b",{class:"mono"},g+" / "+GS.length),"topic groups you've checked"));
 }
 
@@ -545,7 +594,7 @@ async function renderResults(){
   const codeCount={};for(const id of ids){const c=codeOf(id);if(c)codeCount[c]=(codeCount[c]||0)+1}
   const label=id=>{const c=codeOf(id),nm=S.names[id];return (nm||"Unnamed rater")+(c?" ("+c+")":"")};
   const fmtT=x=>x?x.slice(0,16).replace("T"," "):"–";
-  const tbl=$("raters");tbl.replaceChildren(h("tr",{},["Name","Initials","Reviews labeled","Topic groups checked","First saved","Last saved"].map(x=>h("th",{},x))));
+  const tbl=$("raters");tbl.replaceChildren(h("tr",{},["Account name","Name typed","Reviews labeled","Topic groups checked","First saved","Last saved"].map(x=>h("th",{},x))));
   for(const id of ids){const gd=S.all.gold[id]||{},tp=S.all.top[id]||{};const labs=Object.values(gd.labels||{});
     const times=[...labs.map(x=>x.at),...Object.values(tp.groups||{}).map(g=>g.at)].filter(Boolean).sort();const c=codeOf(id);
     tbl.append(h("tr",{},h("td",{},S.names[id]||h("span",{class:"muted"},"Name hidden (outside your organization?)")),
@@ -620,7 +669,7 @@ route();renderAll();
   if(S.admin){$("navResults").hidden=false;cl.use("downloads").then(d=>S.downloads=d)}
   if(cw===false){S.writable=false;setStatus("Your access to this page is view-only, so labels can't be saved. Ask the owner to add you by email as an Editor.")}
   let pending=2;const timer=setTimeout(()=>{if(pending>0)setStatus("Can't reach your saved labels yet. You can keep reading, but wait for this message to clear before saving.")},10000);
-  const loaded=()=>{if(--pending===0){clearTimeout(timer);if(S.writable)setStatus(myCode()?"":"Type your initials at the top right to start. They label your work in the exports.","info")}};
+  const loaded=()=>{if(--pending===0){clearTimeout(timer);if(S.writable)setStatus(myCode()?"":"Type your name on this page to start.","info");route();renderAll()}};
   let gl=false,tl=false;
   db.doc("gold/"+S.uid).onSnapshot(snap=>{const d=snap.data();S.gold={exists:snap.exists,code:d?.code||S.gold.code||"",labels:{...(d?.labels||{})}};
       if(!gl&&!snap.metadata.fromCache){gl=true;S.goldLoaded=true;loaded();syncClaims()}renderAll()},

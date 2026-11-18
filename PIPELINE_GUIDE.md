@@ -1,8 +1,10 @@
 # From Google reviews to food-access scores: the pipeline, end to end
 
-*Living document. Last updated 2026-11-15 (handoff). Changes are logged at the bottom.*
+*Living document. Last updated 2026-11-17 (handover line). Changes are logged at the bottom.*
 
-*Handoff, 2026-11-15: start with `handoff/README.md`. The three guides there (for Dr. Rachunok, for Caroline, for Claude) and `run_after_labeling.sh` supersede the "what we're doing" steps below wherever they differ.*
+*Handover line, 2026-11-17: the handover output is the raw store × dimension score (count, mean, SE) from both pipelines, before pooling or z-scores (`data/scores/store_raw_dimension_scores*.csv`). Pooling, z-scores, tract scores and regressions below are exploratory: they run, but they are the next owner's choices.*
+
+*Handoff, 2026-11-15: start with `handoff/README.md`. The docs there (`HANDOVER.md`, `LABELING.md`, `USING_THE_DATA.md`, `DATA_DICTIONARY.md`, `FOR_CLAUDE.md`) and `run_after_labeling.sh` supersede the "what we're doing" steps below wherever they differ.*
 
 This guide explains how Teresa Groton's Raleigh method is being scaled to all of North Carolina, with Raleigh as the
 case study. (Haywood County was dropped on 2026-11-11: Caroline's presentation focuses on Raleigh.) There are two pipelines:
@@ -710,3 +712,7 @@ underlying traits there are. Here a store plays the person and a topic group pla
 - **2026-11-16 (Drive layout and docs, no method change)**:
   - The Drive folder is now `README.docx`, `docs/`, `presentation/`, `labeling/`, `data/` (was `3_Datasets`), `results/`, `code/`. `build_drive_package.py` builds that layout; `place_data.sh` takes the `data/` folder.
   - The people-facing docs (`handoff/HANDOVER.md`, `LABELING.md`, `USING_THE_DATA.md`, `DATA_DICTIONARY.md`) replace `FOR_DR_RACHUNOK.md` and `FOR_CAROLINE.md`, are tracked in git, and are built into Word by `handoff/md2docx.py`.
+- **2026-11-17 (handover line, no method change)**:
+  - The handover ends at raw store × dimension scores. `build_drive_package.py` writes `data/scores/store_raw_dimension_scores.csv` (`raw_store_scores()`: A and A-frozen stage 6 raw columns, B's per-review text sentiment averaged per store; SE without Teresa's 1e-6 floor, blank at n = 1; test `NC Pipeline/tests/test_raw_store_scores.py`).
+  - Pooled, z-score, tract, regression and Raleigh files moved to `data/exploratory/`. The deck shows the handover line and moves the tract results to backup.
+  - The labeling page (`labeler.html`, now with name sign-in) and its topic-only copy `topic_check.html` are in the repo and the Drive build.

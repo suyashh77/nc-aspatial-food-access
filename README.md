@@ -1,13 +1,13 @@
 # NC aspatial food access: code
 
-Every grocery store in North Carolina (4,442), the Google reviews written about them (1.94 million), and scores for each store and census tract on the five dimensions of food access. The method scales Teresa Groton's Raleigh thesis to the whole state. NC State ISE, Dr. Benjamin Rachunok's group. Handed off by Suyash Sapre on November 15, 2026.
+Every grocery store in North Carolina (4,442), the Google reviews written about them (1.94 million), and a raw score for each store on the five dimensions of food access (the handover output; pooled and tract scores are exploratory). The method scales Teresa Groton's Raleigh thesis to the whole state. NC State ISE, Dr. Benjamin Rachunok's group. Handed off by Suyash Sapre on November 15, 2026.
 
 The project lives in two places:
 
 | Where | What |
 |---|---|
 | This repository | The code: both pipelines, the tests, the labeling page, the scripts that build the Drive folder and the slides |
-| The Google Drive folder [`NC_Aspatial_Food_Access`](https://drive.google.com/drive/folders/1VH4wPZjRUApfQtznYghnRkXsL14XJbm9) | `README.docx`, `docs/` (handover, labeling, using the data, data dictionary, method), `presentation/`, `labeling/`, `data/` (store list, scores, reviews, databases), `results/`, `code/` |
+| The Google Drive folder [`NC_Aspatial_Food_Access`](https://drive.google.com/drive/folders/1VH4wPZjRUApfQtznYghnRkXsL14XJbm9) | `README.docx`, `docs/` (handover, labeling, using the data, data dictionary, method), `presentation/`, `labeling/`, `data/` (store list, raw store scores, reviews, databases, exploratory results), `results/`, `code/` |
 
 If you only want to read about the project or use the data, you don't need this repository. Open the Drive folder and start with its `README.docx`.
 

@@ -11,6 +11,8 @@ so a fresh clone plus place_data.sh <data> gives a working project. Docs become 
 Re-run it whenever outputs change; run_after_labeling.sh runs it last. It builds a fresh folder, keeps the previous
 one as google_drive_upload.prev/, and reuses the archived database when its checksum hasn't changed.
 Score files carry "_PROVISIONAL" in their names until the human topic check has been imported.
+The handover output is data/scores/store_raw_dimension_scores: per store and dimension, before pooling or z-scores.
+Pooled, z-score, tract and regression files go to data/exploratory/ (past the handover line).
 What goes to Drive and what stays on the server, and why: handoff/FILE_MANIFEST.md.
 """
 from __future__ import annotations
@@ -25,6 +27,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
@@ -127,25 +130,34 @@ def main() -> None:
     for f in ("NC_Grocery_POIs_v2.xlsx", "NC_Grocery_POIs_v2.csv", "NC_Grocery_POIs_v1_rows_not_in_v2.csv"):
         put(AD / "exports" / f, f"{DATA}/store_list/{f}")
 
-    # Scores: stores and census tracts, both pipelines
-    stores = pd.read_csv(AD / "step6_store_scores.csv")[["store_id", "place_id", "store_name", "city", "county", "category", "lat", "lon"]]
-    S = f"{DATA}/scores"
-    put(AD / "step6_store_scores.csv", f"{S}/store_scores_A_teresa_method{sfx}.csv")
-    put(AD / "step6_store_scores_frozen.csv", f"{S}/store_scores_A_frozen_raleigh_model{sfx}.csv")
+    # The handover output: raw store scores per dimension, both pipelines, before pooling or z-scores
+    a_scores = pd.read_csv(AD / "step6_store_scores.csv")
+    stores = a_scores[["store_id", "place_id", "store_name", "city", "county", "category", "lat", "lon"]]
+    S, X = f"{DATA}/scores", f"{DATA}/exploratory"
+    (TMP / S).mkdir(parents=True, exist_ok=True)
+    review_dims = pd.read_parquet(AD / "exports" / "NC_reviews_with_dimensions.parquet",
+                                  columns=["store_id", *(f"b_{d}" for d in DIMS)])
+    raw_store_scores(stores, a_scores, pd.read_csv(AD / "step6_store_scores_frozen.csv"), review_dims).to_csv(
+        TMP / S / f"store_raw_dimension_scores{sfx}.csv", index=False)
+
+    # Past the handover line (exploratory, not the deliverable): pooled and z-scored stores, tracts, regressions
+    P = f"{X}/store_scores_pooled"
+    put(AD / "step6_store_scores.csv", f"{P}/store_scores_A_teresa_method{sfx}.csv")
+    put(AD / "step6_store_scores_frozen.csv", f"{P}/store_scores_A_frozen_raleigh_model{sfx}.csv")
     stores.merge(pd.read_csv(BO / "b_store_scores.csv"), on="store_id", how="right").to_csv(
-        TMP / S / f"store_scores_B_improved{sfx}.csv", index=False)
+        TMP / P / f"store_scores_B_improved{sfx}.csv", index=False)
     for w in ("", "_equal"):
         local = pd.read_csv(BO / f"b6_store_local_z_b{w}.csv")
-        stores.merge(local, on="store_id", how="right").to_csv(TMP / S / f"store_local_z_B{w or '_visits'}{sfx}.csv", index=False)
-    put(AD / "step7_tracts_nc.csv", f"{S}/tract_scores_A_1mile{sfx}.csv")
-    put(AD / "step7_tracts_frozen.csv", f"{S}/tract_scores_A_frozen_1mile{sfx}.csv")
-    put(BO / "b6_tracts_b.csv", f"{S}/tract_scores_B_drive_time_visits{sfx}.csv")
-    put(BO / "b6_tracts_b_equal.csv", f"{S}/tract_scores_B_drive_time_equal{sfx}.csv")
+        stores.merge(local, on="store_id", how="right").to_csv(TMP / P / f"store_local_z_B{w or '_visits'}{sfx}.csv", index=False)
+    put(AD / "step7_tracts_nc.csv", f"{X}/tract_scores/tract_scores_A_1mile{sfx}.csv")
+    put(AD / "step7_tracts_frozen.csv", f"{X}/tract_scores/tract_scores_A_frozen_1mile{sfx}.csv")
+    put(BO / "b6_tracts_b.csv", f"{X}/tract_scores/tract_scores_B_drive_time_visits{sfx}.csv")
+    put(BO / "b6_tracts_b_equal.csv", f"{X}/tract_scores/tract_scores_B_drive_time_equal{sfx}.csv")
     for f in ("step7_regressions_nc.csv", "step7_regressions_frozen.csv"):
-        put(AD / f, f"{S}/regressions/{f}")
+        put(AD / f, f"{X}/regressions/{f}")
     for f in ("b6_local_market_a.json", "b6_local_market_a_equal.json", "b6_local_market_b.json", "b6_local_market_b_equal.json",
               "b_pipeline.json"):
-        put(BO / f, f"{S}/regressions/{f}")
+        put(BO / f, f"{X}/regressions/{f}")
 
     # Review level
     for f in ("NC_reviews_with_dimensions.parquet", "NC_reviews_with_dimensions_preview.csv", "NC_reviews_with_dimensions_meta.json"):
@@ -153,7 +165,7 @@ def main() -> None:
 
     # Human labeling: the page (to republish), its inputs, and whatever labels have been imported
     L = LAB
-    for f in ("labeler.html", "data.js", "data_b2.js", "build_data.py", "build_data_b2.py"):
+    for f in ("labeler.html", "topic_check.html", "data.js", "data_b2.js", "build_data.py", "build_data_b2.py"):
         put(A / "apps/web_labeler" / f, f"{L}/web_labeler_page/{f}")
     put(A / "decisions/out/gold_sample.csv", f"{L}/inputs/gold_sample_260_reviews.csv")
     put(AD / "step5_validation_topics.csv", f"{L}/inputs/topics_A_83.csv")
@@ -168,10 +180,10 @@ def main() -> None:
         (TMP / L / "imported_labels").mkdir(parents=True, exist_ok=True)
         (TMP / L / "imported_labels/NOT_YET.txt").write_text("No human labels have been imported yet. See docs/LABELING.docx.\n")
 
-    # Raleigh case study: the result files here, and a workbook (rebuilt from b_raleigh.json every time) with the reports
+    # Raleigh case study (tract regressions, so exploratory): result files and a workbook rebuilt from b_raleigh.json
     for f in ("b_raleigh.json", "b_raleigh_equal.json", "b_raleigh_stores.csv", "b_raleigh_stores_equal.csv"):
-        put(BO / f, f"{DATA}/raleigh_case_study/{f}")
-    raleigh_workbook(TMP / RES / f"Raleigh_case_study{sfx}.xlsx")
+        put(BO / f, f"{X}/raleigh_case_study/{f}")
+    raleigh_workbook(TMP / X / "raleigh_case_study" / f"Raleigh_case_study{sfx}.xlsx")
 
     # Methods and reference
     doc_pair(ROOT / "PIPELINE_GUIDE.md", "PIPELINE_GUIDE")
@@ -217,6 +229,36 @@ def main() -> None:
     print(f"google_drive_upload/: {len(rows)} files, {total / 1e9:.2f} GB, labels {status}")
     if "--zips" in sys.argv:
         upload_zips()
+
+
+def raw_store_scores(stores: pd.DataFrame, a: pd.DataFrame, frozen: pd.DataFrame, review_dims: pd.DataFrame) -> pd.DataFrame:
+    """One row per store: for each dimension and pipeline, review count (n), mean signal (-1 to +1) and its SE.
+
+    A and A_frozen: stage 6's raw columns (star signal of the reviews whose topic maps to the dimension).
+    B: mean text sentiment of the reviews B assigns to the dimension (review_dims b_<dim>; blank = not assigned).
+    SE = population SD / sqrt(n), as in stage 6, without Teresa's 1e-6 floor; blank when n < 2.
+    """
+    parts = []
+    for tag, df in (("A", a), ("A_frozen", frozen)):
+        cols = {}
+        for d in DIMS:
+            n = df[f"{d}_n_reviews"].fillna(0)
+            se = df[f"{d}_raw_se_signal"]
+            cols.update({f"{d}_{tag}_n": n, f"{d}_{tag}_mean": df[f"{d}_raw_mean_signal"],
+                         f"{d}_{tag}_se": se.mask(se <= 1e-6, 0.0).where(n >= 2)})   # the floor stood in for SD 0
+        parts.append(pd.DataFrame(cols).set_axis(df["store_id"]))
+    g = review_dims.groupby("store_id")
+    cols = {}
+    for d in DIMS:
+        x = g[f"b_{d}"]
+        n = x.count()
+        cols.update({f"{d}_B_n": n, f"{d}_B_mean": x.mean(), f"{d}_B_se": (x.std(ddof=0) / np.sqrt(n)).where(n >= 2)})
+    parts.append(pd.DataFrame(cols))
+    out = stores.set_index("store_id").join(parts, how="left")
+    order = [f"{d}_{t}_{m}" for d in DIMS for t in ("A", "A_frozen", "B") for m in ("n", "mean", "se")]
+    for c in (c for c in order if c.endswith("_n")):
+        out[c] = out[c].fillna(0).astype(int)
+    return out[[c for c in out if c not in order] + order].reset_index()
 
 
 def working_files() -> list[Path]:
