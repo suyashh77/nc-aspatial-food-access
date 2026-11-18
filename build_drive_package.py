@@ -57,7 +57,7 @@ WORK_INCLUDE = [
     "Teresa Project/Teresa Files/Aspatial_Access_NC_Plan.md", "Teresa Project/Teresa Files/Teresa_Groton_Masters_Thesis.pdf",
     "Reviews Data/*.md",
     "grocery-foot-traffic/NC_Grocery_POIs.xlsx", "grocery-foot-traffic/map/data/nc.geojson",
-    "handoff/*.md", "handoff/presentation/Final_Presentation.*",
+    "handoff/presentation/Final_Presentation.*",   # the docs in handoff/ are in git; a stale copy here would overwrite them
 ]
 BG_OUTLINES = "grocery-foot-traffic/map/data/bg.geojson"
 WORK_EXCLUDE = [
@@ -193,7 +193,7 @@ def main() -> None:
     for f in sorted((A / "decisions/out").glob("d*.json")):
         put(f, f"{RES}/decision_tests/{f.name}")
     for f in sorted(BO.glob("b[1-7]*.json")):
-        if not f.name.startswith("b6_local_market"):          # already in data/scores/regressions
+        if not f.name.startswith("b6_local_market"):          # already in data/exploratory/regressions
             put(f, f"{RES}/pipeline_B_tests/{f.name}")
 
     # The result and working files the code reads (not in git), at their repo paths
