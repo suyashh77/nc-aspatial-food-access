@@ -17,7 +17,7 @@ from step7_tracts import miles, nc_tracts, wls
 import argparse
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--weights", choices=["visits", "equal"], default="visits", help="foot-traffic weights (optional Dewey data) or equal")
+ap.add_argument("--weights", choices=["visits", "equal"], default="equal", help="equal (what the pipeline uses) or visits (needs the licensed Advan file, which the project no longer has)")
 WEIGHTS = ap.parse_args().weights
 SFX = "" if WEIGHTS == "visits" else "_equal"
 

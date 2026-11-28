@@ -453,11 +453,17 @@ function renderReviews(){
   const g=$("rgrid");if(g.childElementCount!==REVIEWS.length){g.replaceChildren(...REVIEWS.map((x,i)=>h("button",{type:"button",title:"Review "+(i+1),"aria-label":"Review "+(i+1),onclick:()=>rGo(i)},i+1)))}
   [...g.children].forEach((b,i)=>{const gid=REVIEWS[i].gid,mine=!!S.gold.labels[gid];b.classList.toggle("done",mine);b.classList.toggle("full",!mine&&(S.cov[gid]||0)>=QUOTA);b.classList.toggle("cur",i===S.ri)});
   $("rsave").disabled=!S.writable||!S.db||!S.uid;
+  $("rprev").disabled=!rHist.length;
 }
-function rGo(i){S.ri=Math.max(0,Math.min(REVIEWS.length-1,i));store.set("ri",S.ri);rLoadDraft();renderReviews();scrollTo({top:0})}
-function rNextUnlabeled(){for(let i=0;i<REVIEWS.length;i++){const g=REVIEWS[i].gid;if(!S.gold.labels[g]&&(S.cov[g]||0)<QUOTA)return i}return -1}
-$("rprev").onclick=()=>rGo(S.ri-1);
-$("rnext").onclick=()=>rGo(S.ri+1);
+const rHist=[]; /* reviews this rater saw this visit, for Previous */
+function rGo(i,back){i=Math.max(0,Math.min(REVIEWS.length-1,i));if(!back&&i!==S.ri)rHist.push(S.ri);S.ri=i;store.set("ri",S.ri);rLoadDraft();renderReviews();scrollTo({top:0})}
+/* Random review this rater hasn't labeled that still needs raters. Reviews closest to QUOTA go first so reviews fill up
+   to 5 raters instead of everyone spreading thin; ties are picked at random, so each rater gets a different order. */
+function rNextUnlabeled(skip){let best=-1,pool=[];for(let i=0;i<REVIEWS.length;i++){const g=REVIEWS[i].gid,c=S.cov[g]||0;
+  if(S.gold.labels[g]||c>=QUOTA||g===skip)continue;if(c>best){best=c;pool=[i]}else if(c===best)pool.push(i)}
+  return pool.length?pool[Math.floor(Math.random()*pool.length)]:-1}
+$("rprev").onclick=()=>{if(rHist.length)rGo(rHist.pop(),true)};
+$("rnext").onclick=()=>{const i=rNextUnlabeled(rReview().gid);if(i>=0)rGo(i);else renderReviews()};
 $("rnextun").onclick=()=>{const i=rNextUnlabeled();if(i>=0)rGo(i);else renderReviews()};
 async function rSave(){
   if(needCode())return;

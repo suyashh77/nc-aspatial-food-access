@@ -146,17 +146,14 @@ def main() -> None:
     put(AD / "step6_store_scores_frozen.csv", f"{P}/store_scores_A_frozen_raleigh_model{sfx}.csv")
     stores.merge(pd.read_csv(BO / "b_store_scores.csv"), on="store_id", how="right").to_csv(
         TMP / P / f"store_scores_B_improved{sfx}.csv", index=False)
-    for w in ("", "_equal"):
-        local = pd.read_csv(BO / f"b6_store_local_z_b{w}.csv")
-        stores.merge(local, on="store_id", how="right").to_csv(TMP / P / f"store_local_z_B{w or '_visits'}{sfx}.csv", index=False)
+    local = pd.read_csv(BO / "b6_store_local_z_b_equal.csv")     # drive-time markets, every store weighted equally
+    stores.merge(local, on="store_id", how="right").to_csv(TMP / P / f"store_local_z_B_equal{sfx}.csv", index=False)
     put(AD / "step7_tracts_nc.csv", f"{X}/tract_scores/tract_scores_A_1mile{sfx}.csv")
     put(AD / "step7_tracts_frozen.csv", f"{X}/tract_scores/tract_scores_A_frozen_1mile{sfx}.csv")
-    put(BO / "b6_tracts_b.csv", f"{X}/tract_scores/tract_scores_B_drive_time_visits{sfx}.csv")
     put(BO / "b6_tracts_b_equal.csv", f"{X}/tract_scores/tract_scores_B_drive_time_equal{sfx}.csv")
     for f in ("step7_regressions_nc.csv", "step7_regressions_frozen.csv"):
         put(AD / f, f"{X}/regressions/{f}")
-    for f in ("b6_local_market_a.json", "b6_local_market_a_equal.json", "b6_local_market_b.json", "b6_local_market_b_equal.json",
-              "b_pipeline.json"):
+    for f in ("b6_local_market_a_equal.json", "b6_local_market_b_equal.json", "b_pipeline.json"):
         put(BO / f, f"{X}/regressions/{f}")
 
     # Review level
@@ -181,7 +178,7 @@ def main() -> None:
         (TMP / L / "imported_labels/NOT_YET.txt").write_text("No human labels have been imported yet. See docs/LABELING.docx.\n")
 
     # Raleigh case study (tract regressions, so exploratory): result files and a workbook rebuilt from b_raleigh.json
-    for f in ("b_raleigh.json", "b_raleigh_equal.json", "b_raleigh_stores.csv", "b_raleigh_stores_equal.csv"):
+    for f in ("b_raleigh_equal.json", "b_raleigh_stores_equal.csv"):
         put(BO / f, f"{X}/raleigh_case_study/{f}")
     raleigh_workbook(TMP / X / "raleigh_case_study" / f"Raleigh_case_study{sfx}.xlsx")
 
@@ -310,7 +307,7 @@ def upload_zips() -> None:
 
 def raleigh_workbook(path: Path) -> None:
     rows, agree, r8 = [], [], []
-    for w, f in (("visits", "b_raleigh.json"), ("equal", "b_raleigh_equal.json")):
+    for w, f in (("equal", "b_raleigh_equal.json"),):
         d = json.loads((BO / f).read_text())
         for scope in ("within_1mi_of_her_stores", "all_wake"):
             t = d["tracts"][scope]
@@ -323,23 +320,22 @@ def raleigh_workbook(path: Path) -> None:
             x = d["tracts_8min"][dim]
             r8.append({"store_weights": w, "dimension": dim, "A_b_pct_black": x["A"]["b_black"], "A_p": x["A"]["p"],
                        "B_b_pct_black": x["B"]["b_black"], "B_p": x["B"]["p"], "n_tracts": x["A"]["n"]})
-        if w == "visits":
-            for dim in DIMS:
-                x = d["store_agreement_with_teresa"][dim]
-                agree.append({"dimension": dim, "stores": x["stores"], "rho_A_frozen": x["A_frozen"], "rho_A_nc_refit": x["A_nc"],
-                              "rho_B": x["B"], "top3_teresa": "; ".join(x["top3_teresa"]), "top3_B": "; ".join(x["top3_B"])})
+        for dim in DIMS:
+            x = d["store_agreement_with_teresa"][dim]
+            agree.append({"dimension": dim, "stores": x["stores"], "rho_A_frozen": x["A_frozen"], "rho_A_nc_refit": x["A_nc"],
+                          "rho_B": x["B"], "top3_teresa": "; ".join(x["top3_teresa"]), "top3_B": "; ".join(x["top3_B"])})
     with pd.ExcelWriter(path) as xw:
         pd.DataFrame({"read_me": [
             "Raleigh case study. Rank agreement (rho) is Spearman, against Teresa's own pooled store scores for her 42 matched stores.",
             "Tract tables: population-weighted regression of each tract score on % Black (as a share) and income ($10k).",
             "b = change in the standardized tract score for a tract that is 100% vs 0% Black. Divide by 10 for a 10-point difference.",
             "8-minute markets: each tract's typical store within an 8-minute drive. These are the version to present for Raleigh.",
-            "store_weights 'visits' uses Advan foot traffic; 'equal' counts every reachable store the same.",
+            "store_weights 'equal': every reachable store counts the same (no foot-traffic data, as in Teresa's method).",
             f"Labels: {label_status()}."]}).to_excel(xw, sheet_name="read_me", index=False)
         pd.DataFrame(agree).to_excel(xw, sheet_name="store_agreement", index=False)
         pd.DataFrame(r8).to_excel(xw, sheet_name="tracts_8min_markets", index=False)
         pd.DataFrame(rows).to_excel(xw, sheet_name="tracts_1mile_like_teresa", index=False)
-        pd.read_csv(BO / "b_raleigh_stores.csv").to_excel(xw, sheet_name="store_scores_42", index=False)
+        pd.read_csv(BO / "b_raleigh_stores_equal.csv").to_excel(xw, sheet_name="store_scores_42", index=False)
 
 
 def code_zip(path: Path) -> None:

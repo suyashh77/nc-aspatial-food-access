@@ -1,6 +1,8 @@
 # From Google reviews to food-access scores: the pipeline, end to end
 
-*Living document. Last updated 2026-11-17 (handover line). Changes are logged at the bottom.*
+*Living document. Last updated 2026-11-28 (human labels in; rebuilt on a new machine). Changes are logged at the bottom.*
+
+*Human labels, 2026-11-28: every number below that depends on labels is now computed on the human labels (6 raters on the 260-review answer key, 242 reviews with 3+ raters; topic check by one rater, Suyash Sapre, with a second-look revision, section 5.1), unless a line says otherwise. Not rerun, so still on Claude's stand-in or the provisional topic list: B1, B3 and the B2 test-run table (section 3), D3 (section 4); each would need a topic refit or files a clone doesn't have. No foot-traffic data is used anywhere: B6 and the Raleigh case study count every reachable store equally, and Teresa's method uses none.*
 
 *Handover line, 2026-11-17: the handover output is the raw store × dimension score (count, mean, SE) from both pipelines, before pooling or z-scores (`data/scores/store_raw_dimension_scores*.csv`). Pooling, z-scores, tract scores and regressions below are exploratory: they run, but they are the next owner's choices.*
 
@@ -18,24 +20,27 @@ Every open decision has a test here. Each test gives the question, why it matter
 
 ## 0. Where we are (WWW)
 
-**Where we are** (2026-11-15, handoff).
-- **Pipeline A** (Teresa's method) runs end to end for NC and Raleigh, in both arms. Stage 6 still uses a provisional valid/invalid topic list until people do the topic check.
-- **The Raleigh reproduction holds:** Teresa's model on our scrape ranks her stores like she did (ρ 0.90–0.95, D8). Her Table 5.3 partly reproduces from her own store scores (D9).
+**Where we are** (2026-11-28, human labels in).
+- **Hand labeling is done** (pulled 2026-11-28): 6 raters labeled the 260-review answer key (242 reviews with 3+ raters, 23 with 5+); one rater did both topic checks (section 5.1). `run_after_labeling.sh` reran everything on the human labels; the Drive folder says `Labels: HUMAN`.
+- **Pipeline A** (Teresa's method) runs end to end for NC and Raleigh, in both arms, on the human topic check (67 of 83 topics valid).
+- **The Raleigh reproduction holds:** Teresa's model on our scrape ranks her stores like she did (ρ 0.90–0.95, D8). Her Table 5.3 partly reproduces from her own store scores (D9). On her own reviews and labels, our stage 6 code reproduces her store scores exactly (D11).
 - **Pipeline B runs end to end:** sentence topics, codebook definitions, text sentiment, better pooling, 16-minute drive-time markets. Each switch is tested against A (section 3).
-  - Statewide, B finds the same direction as A with larger gaps: the stores typically within reach of Blacker tracts score lower on every dimension, Affordability most of all.
-- **The hand-labeling page is built** (section 6): 5 raters per review, the topic check for both pipelines, every label recorded under its rater. Suyash runs labeling on Wednesday on his page (https://claude.ai/artifact/7cCD2HedpJ97FgEmnLo2uH) and pulls the results (only a page's owner can export its labels). No labels exist yet.
-- **After labeling, one command reruns everything**: `run_after_labeling.sh --csv <folder>` (or `--json`). Tested end to end on 2026-11-15 with five fake raters in a sandbox copy: all 22 steps pass in about 1.5 hours.
+  - Statewide, B finds the same direction as A with larger gaps: the stores typically within reach of Blacker tracts score lower on every dimension.
+  - Against the human answer key, B finds 71% of the labels people gave (A: 49%), at similar precision (0.70 vs 0.72).
+- **Rater agreement is good on three dimensions and weak on two** (section 6): Fleiss' kappa on the 23 five-rater reviews is 0.76 Availability, 0.58 Accessibility, 0.80 Affordability, but **0.19 Accommodation and 0.21 Acceptability**. Results on those two need a caveat.
+- **Rebuilt on a new machine, 2026-11-28.** The lab VM was wiped. The project was restored from the git bundle and the Drive data, the review embeddings were regenerated (step 4 labels agree on 100% of reviews with the old ones), and foot-traffic data is no longer used (drive-time markets count every store equally).
+- **The replication is exact at the code level (D11, 2026-11-28):** run on Teresa's own Raleigh reviews and labels, Pipeline A's stage 6 reproduces her store counts, raw means, SEs and z-scores to rounding error (1e-15), and her pooled means within Monte Carlo noise (≤ 0.005). The rest of the gap to her published numbers is inputs, not method: our newer scrape (D8: ρ 0.90–0.95), her unknown tract list (D9), and 14 Acceptability labels in her saved scores that her shared reviews file lacks.
 - Scope: NC, with Raleigh as the case study. Haywood was dropped on 2026-11-11.
 
 **Where we're going.**
-- Final store and tract scores from both pipelines on **human** labels, not provisional ones.
+- ~~Final store and tract scores from both pipelines on human labels.~~ Done 2026-11-28.
 - A Raleigh comparison for Caroline's presentation (section 3, "Raleigh case study").
 - An answer to "how many dimensions do reviews contain": two for how stores perform (quality, price). What people talk about has more, with checkout and the trip itself as sixth-dimension candidates.
 
-**What we're doing to get there.**
-1. **People:** label on the page (https://claude.ai/artifact/7cCD2HedpJ97FgEmnLo2uH; raters' instructions are in `handoff/LABELING.md`). Add raters by email as Editors; a public link only lets outsiders view.
-2. Then `./run_after_labeling.sh --csv <folder of Results-tab downloads>`. It imports the labels and reruns stages 6–7 (both arms), D1–D10, B4, `b_pipeline.py`, B6, `b_raleigh.py`, the review export and the Drive folder.
-3. **Outside answers:** Teresa's tract list and store set. Optional: a renewed Dewey key for per-store shopper origins (section 9).
+**What's left.**
+1. Upload the rebuilt Drive folder (`drive_zips/`) and hand the project to Caroline.
+2. **Outside answers:** Teresa's tract list and store set (the last missing pieces for an exact Table 5.3), and the reviews file behind her `store_scores.csv` (D11).
+3. Consider a second topic-check rater and more five-rater reviews (section 6 has the limits).
 
 ## 1. The idea in one page
 
@@ -76,20 +81,20 @@ Data: 975,388 NC reviews with text, 4,383 stores (freeze v2).
 | 2 | UMAP | 30 neighbours → 5-D, min_dist 0.05, cosine | Same | GPU version (cuML); the VM lacks the RAM for the CPU library | ✅ `step2_umap.py` |
 | 3 | HDBSCAN + BERTopic | Min cluster 120 → 59 topics | **Min cluster 2,000 → 83 topics** | 120 on 30× more reviews gives thousands of topics; coherence matches hers (0.529 vs 0.528) | ✅ `step3_topics.py` |
 | 4 | Topics → dimensions | Reload the saved model and reassign every review to its nearest topic; centroid; cosine to **first-person definitions**; softmax τ = 0.11; extra labels within δ = 0.17 | Same, verbatim (`sims_to_probs` copied) | None | ✅ `step4_match.py` |
-| 5 | Human check | 0–3 score per dimension per topic, or invalid; 18 of 59 invalid | Same scoring, done **per merged group** of near-duplicate topics | 83 topics; merging halves the work (test D5) | 🟡 app ready (`apps/topic_validation_app.py`) |
-| 6 | Store scores | Star signal; store × dimension mean; SE floor 1e-6; PyMC `θ ~ N(μ, τ)`, μ ~ N(0, 0.5), τ ~ HalfN(0.5); 2,000 draws × 4 chains; z of pooled means (thesis eq. 4.18) | Same, including the SE floor | Labelled with store names (her code used the reviewer's name); sampled with nutpie (same model, faster) | ✅ `step6_store_scores.py` (provisional validity) |
+| 5 | Human check | 0–3 score per dimension per topic, or invalid; 18 of 59 invalid | Same scoring, done **per merged group** of near-duplicate topics | 83 topics; merging halves the work (test D5) | ✅ done 2026-11-28, one rater: 67 valid, 16 invalid (section 5.1) |
+| 6 | Store scores | Star signal; store × dimension mean; SE floor 1e-6; PyMC `θ ~ N(μ, τ)`, μ ~ N(0, 0.5), τ ~ HalfN(0.5); 2,000 draws × 4 chains; z of pooled means (thesis eq. 4.18) | Same, including the SE floor; z with the population SD, as in her saved outputs (D11) | Labelled with store names (her code used the reviewer's name); sampled with nutpie (same model, faster) | ✅ `step6_store_scores.py` (human validity) |
 | 7 | Neighbourhoods | w = exp(−D / 1 mile) from the tract centroid; tract score = Σ w·z / Σ w; population-weighted regression on % Black (share) + income ($10k) + interaction, both centred; ACS 2022 5-year | Same; census files downloaded from www2.census.gov | Units weren't stated in the thesis; D9 shows these match her table | ✅ `step7_tracts.py` |
 
 The **frozen arm** runs through the same stages with her saved Raleigh model, her topic table and her 18 invalid topics (`step4_frozen.py`, then `--arm frozen`).
 
-### 2.2 Stage 6–7 results so far (provisional validity)
+### 2.2 Stage 6–7 results (human topic check)
 
-**Statewide pooling** converged for both arms on every dimension: max r-hat 1.005, minimum effective sample size above 8,000, no divergences. The model is fitted on 3,242–4,334 stores per dimension.
+**Statewide pooling** converged for both arms on every dimension: max r-hat 1.004, minimum effective sample size above 7,700, no divergences. The model is fitted on 3,179–4,342 stores per dimension (NC arm). The Raleigh-only NC-arm fit had 2 divergences (r-hat ≤ 1.007).
 
 **The SE floor is visible in the results.**
 - A store whose reviews on a dimension are all 5★ gets SE = 0, which is floored at 1e-6. The model then treats it as perfectly measured and doesn't shrink it at all.
 - In a test run on one small county, a deer processor (9 reviews), a farm (12) and a nutrition shop (**3 reviews**) tied for the top Acceptability score (z = 1.41).
-- Statewide, 369 stores sit at the floor for Acceptability alone.
+- Statewide, 350 stores sit at the floor for Acceptability alone (693–895 on each of the other four).
 - Pipeline A keeps this because it's Teresa's method. Fixing it is B5.
 
 **Small samples break Teresa's model.** In that same small-county run (frozen arm, Accessibility, 21 stores) the model **did not converge** (r-hat 2.7). Its centred form can't cope when stores barely differ. Fixed in B5.
@@ -99,15 +104,16 @@ The **frozen arm** runs through the same stages with her saved Raleigh model, he
 | Outcome | % Black | Income ($10k) | Interaction | R² |
 |---|---|---|---|---|
 | Distance to nearest store (z) | −1.03*** | −0.03*** | 0.03 | 0.05 |
-| Availability | −0.36*** | 0.00 | −0.05** | 0.02 |
-| Accessibility | −0.61*** | −0.01** | −0.03* | 0.06 |
-| Accommodation | −0.37*** | 0.00 | −0.05** | 0.02 |
-| Affordability | −0.24*** | −0.02*** | −0.03 | 0.01 |
-| Acceptability | −0.71*** | −0.02*** | −0.08*** | 0.07 |
+| Availability | −0.35*** | 0.00 | −0.04* | 0.02 |
+| Accessibility | −0.55*** | −0.01 | −0.02 | 0.05 |
+| Accommodation | −0.33*** | −0.01** | −0.04* | 0.01 |
+| Affordability | −0.27*** | −0.02*** | −0.03 | 0.02 |
+| Acceptability | −0.67*** | −0.02*** | −0.07*** | 0.07 |
 
 - Statewide, tracts with a higher Black share are *closer* to a store, the reverse of Raleigh, but they face lower-scored stores on every dimension.
 - R² is small. h = 1 mile is an urban rule, and a rural tract's score is effectively just its nearest store's, which is the case for B6 (local markets).
-- Provisional until the human check.
+- Human labels against the provisional list: every coefficient keeps its sign and significance; the largest move is Accessibility (−0.61 → −0.55). The frozen arm doesn't depend on the labels and is unchanged (Availability −0.12, Affordability −0.13).
+- **Store scores** barely reorder: raw-mean rank agreement with the provisional run (stores with ≥ 20 reviews in both) is 0.99 Availability, 0.96 Accessibility, 0.92 Accommodation, 0.95 Affordability, 0.99 Acceptability. 76% of written reviews now count toward a dimension (provisional: 69%), mostly because the second look let 81,558 brand-and-place reviews back in (section 5.1).
 
 **Stage 4 output (NC, first-person definitions):**
 - 59 of 83 topics match Acceptability first, 13 Affordability, 4 Accessibility, 4 Accommodation and 3 Availability.
@@ -130,12 +136,12 @@ Code: `NC Pipeline Improved/`. It reads A's outputs and never writes to them. Ea
 | Switch | Problem in A | What B does | Status | Result so far |
 |---|---|---|---|---|
 | **B1 Remove mood** | Topics split by mood as well as subject (rude cashiers 1.5★ vs friendly cashiers 4.6★) | Remove the "5★ minus 1★" direction from every embedding, then re-cluster | ✅ `b1_sentiment_axis.py` | Mood gone, subjects kept (see below) |
-| **B2 Sentences** | One topic per review, but 79% of multi-sentence reviews cover 2+ subjects | Split into sentences, cluster sentences; a review counts toward the union of its sentences' dimensions | ✅ `b2_sentences.py` (full run) | Gold recall 0.45 → 0.70, F1 0.54 → 0.65; see below |
+| **B2 Sentences** | One topic per review, but 79% of multi-sentence reviews cover 2+ subjects | Split into sentences, cluster sentences; a review counts toward the union of its sentences' dimensions | ✅ `b2_sentences.py` (full run) | Human gold (D2 sample): recall 0.49 → 0.68, F1 0.58 → 0.66; see below |
 | **B3 Data's own dimensions** | The 5 A's are imposed top-down | Group topics into dimensions by how they rise and fall across stores (section 7) | ✅ `b3_topics.py` (rerun on B1 and B2 topics) | How stores *perform* has 2 dimensions (quality, price) in every version; what people *talk about* has more, including checkout and the trip itself |
-| **B4 Better definitions** | The first-person text files "selection and variety" under Acceptability; Availability recall is about 0.2 | New first-person text written from the raters' codebook, embedded sentence by sentence; tested on 20 half-splits of the gold set | ✅ `b4_definitions.py` | F1 0.651 → 0.688; Availability recall 0.50 → 0.81 (stand-in gold, see caveat) |
+| **B4 Better definitions** | The first-person text files "selection and variety" under Acceptability; Availability recall is about 0.2 | New first-person text written from the raters' codebook, embedded sentence by sentence; tested on 20 half-splits of the gold set | ✅ `b4_definitions.py` | Human gold: F1 0.666 → 0.692; Availability recall 0.47 → 0.81 |
 | **B5 Better pooling** | The SE floor means 1-review stores aren't shrunk; one mean for dollar stores and supermarkets alike | Counts of low / neutral / high reviews (ordered logit), county and category levels, non-centred | ✅ `b5_pooling.py` | Predicts held-out reviews better on every dimension; halves A's error for stores with ≤ 5 reviews |
-| **B6 Local markets** | A z-score against the whole state compares a mountain town with Charlotte; exp(−miles) is an urban rule | Real drive times on OSM roads; each tract's market = stores within 16 min (32 sensitivity); stores weighted by foot traffic (optional Dewey/Advan data, `--weights equal` drops it); person-centred local z for stores | ✅ `b6_roads.py`, `b6_drive_times.py`, `b6_local_market.py` | 489K people have no study store within 16 min; the typical reachable store is worse in Blacker tracts, the best one is better |
-| **B7 Text sentiment** | "Good selection but prices are high" (3★) scores 0 for both | A sentiment reader trained on the review vectors, applied to each sentence; a dimension takes the mean of its own sentences | ✅ `b7_text_sentiment.py` | Gets gold polarity right 84% of the time (stars: 64%) |
+| **B6 Local markets** | A z-score against the whole state compares a mountain town with Charlotte; exp(−miles) is an urban rule | Real drive times on OSM roads; each tract's market = stores within 16 min (32 sensitivity); every reachable store weighted equally (no foot-traffic data); person-centred local z for stores | ✅ `b6_roads.py`, `b6_drive_times.py`, `b6_local_market.py` | 489K people have no study store within 16 min; the typical reachable store is worse in Blacker tracts, the best one is better |
+| **B7 Text sentiment** | "Good selection but prices are high" (3★) scores 0 for both | A sentiment reader trained on the review vectors, applied to each sentence; a dimension takes the mean of its own sentences | ✅ `b7_text_sentiment.py` | Gets human-gold polarity right 87% of the time (stars: 68%) |
 
 ### B1 result: removing the mood direction
 
@@ -155,7 +161,7 @@ Code: `NC Pipeline Improved/`. It reads A's outputs and never writes to them. Ea
 
 ### B2 result: sentences instead of whole reviews (all 975K reviews)
 
-The reviews split into 2.0M sentences, which cluster into 83 sentence topics (`out/b2_topics.csv`).
+The reviews split into 2.0M sentences, which cluster into 83 sentence topics (`out/b2_topics.csv`). *This table is the original B2 test run (Claude's stand-in gold, automatic generic filter) and was not rerun. For B on the human labels see "Pipeline B end to end" below and the accuracy table in section 6.*
 
 | | A (whole review) | B2 (sentences) |
 |---|---|---|
@@ -166,8 +172,8 @@ The reviews split into 2.0M sentences, which cluster into 83 sentence topics (`o
 | Rude and friendly cashiers in the same topic? | No | Yes (overlap 0.90) |
 | Store rankings vs A (ρ) | | 0.83 / 0.81 / 0.89 / 0.81 / 0.98 |
 
-- **Catch:** my automatic "generic" filter caught only 4 sentence topics. Vague ones still receive dimensions: "ok, good, disappointed" → Acceptability, "visit, going, definitely" → Accessibility, "location, nc, area" → Acceptability. That's why precision drops.
-- **Verdict:** keep B2, but its sentence topics need the same human check as A's before store scores (a second run of the topic-check app on `b2_topics.csv`).
+- **Catch:** my automatic "generic" filter caught only 4 sentence topics. Vague ones still received dimensions: "ok, good, disappointed" → Acceptability, "visit, going, definitely" → Accessibility, "location, nc, area" → Acceptability. That's why precision dropped.
+- **Done 2026-11-28:** the human sentence-topic check marks 17 topics invalid (585,687 of 2.09M sentences, 28%, against the filter's 168,169). The largest: "ok, better, good" (121K sentences), "shop, shopping" (88K), "The food is good" (topic 33, 71K), "grocery store" (56K), "location, nc, area" (53K). B's precision on the human gold rose to 0.70; its coverage fell from 90% to 79% of reviews.
 
 ### B3 rerun: real topics instead of hand-made groups
 
@@ -190,49 +196,53 @@ The reviews split into 2.0M sentences, which cluster into 83 sentence topics (`o
 
 ### B4 result: definitions written from the codebook
 
-Teresa's text, on the B2 sentence route, against new text that follows the raters' rules (selection → Availability; checkout, layout, pickup, hours → Accommodation). Mean over 20 random half-splits of the gold set; τ and δ re-tuned on each training half.
+Teresa's text, on the B2 sentence route, against new text that follows the raters' rules (selection → Availability; checkout, layout, pickup, hours → Accommodation). Mean over 20 random half-splits of the **human** gold set (222 reviews with a consensus dimension); τ and δ re-tuned on each training half.
 
 | Definitions | Test F1 | Availability recall | Accommodation recall | Acceptability recall |
 |---|---|---|---|---|
-| Teresa's first-person (A) | 0.651 | 0.50 | 0.36 | 0.95 |
-| Teresa's, sentence by sentence | 0.601 | 0.54 | 0.19 | 0.90 |
-| **B4 text, sentence by sentence** (chosen) | **0.688** | **0.81** | **0.57** | 0.88 |
-| B4 text, whole paragraph | 0.672 | 0.88 | 0.41 | 0.82 |
-| Learned from labeled reviews (prototype) | 0.659 | 0.80 | 0.62 | 0.76 |
-| B4 text + prototype | 0.696 | 0.80 | 0.60 | 0.85 |
+| Teresa's first-person (A) | 0.666 | 0.47 | 0.47 | 0.93 |
+| Teresa's, sentence by sentence | 0.613 | 0.52 | 0.24 | 0.87 |
+| **B4 text, sentence by sentence** (chosen) | **0.692** | **0.81** | **0.68** | 0.84 |
+| B4 text, whole paragraph | 0.688 | 0.83 | 0.42 | 0.78 |
+| Learned from labeled reviews (prototype) | 0.681 | 0.81 | 0.68 | 0.77 |
+| B4 text + prototype | 0.700 | 0.81 | 0.72 | 0.83 |
 
-- **Caveat:** the gold set is still Claude's stand-in, coded with the same rules the new text follows. This shows the text follows the codebook, not that the codebook is right. Rerun after the human labels: `decisions/common.gold()` switches automatically.
-- **Watch:** under the new text, 32 of 83 sentence topics go to Availability first, many of them product topics ("great produce section"). Whether that's selection (Availability) or quality (Acceptability) is exactly what the human gold set has to settle.
+On the stand-in gold the chosen text scored 0.688 against Teresa's 0.651; on the human gold it is 0.692 against 0.666. The human labels confirm the gain, a little smaller (+0.03 instead of +0.04).
+
+- **The stand-in caveat is gone:** the gold set is now human. The raters followed the same codebook as the B4 text, so this still shows the text matches the codebook as people apply it.
+- **Watch, answered:** under the new text, 25 of the 66 valid sentence topics go to Availability first, many of them product topics ("great produce section"). The raters marked Availability on 45% of the gold reviews and put it on top for 26 of the sentence topics themselves, and B's Availability precision on the human gold is 0.73. So people do read product and selection talk as Availability.
 - Pipeline B uses the text-only variant, so nothing is fitted to the stand-in labels (`out/b4_definition_vectors.npz`).
 
 ### B5 result: pooling that predicts better
+
+*Rerun on the human topic check on 2026-11-28 (`run_after_labeling.sh --with-b5`).*
 
 Each store's reviews were split in half at random. Each model was fitted on one half and predicted the other half's mean signal (stores with ≥ 3 held-out reviews; error = n-weighted mean squared error; lower is better).
 
 | | Raw mean | A (Teresa) | B5a (SE fix only) | **B5** |
 |---|---|---|---|---|
-| Availability | 0.037 | 0.033 | 0.026 | **0.023** |
-| Accessibility | 0.069 | 0.063 | 0.042 | **0.040** |
-| Accommodation | 0.077 | 0.072 | 0.051 | **0.046** |
-| Affordability | 0.025 | 0.022 | 0.018 | **0.018** |
-| Acceptability | 0.012 | 0.011 | 0.010 | **0.010** |
-| Stores with ≤ 5 training reviews, Availability | 0.197 | 0.175 | 0.102 | **0.089** |
-| … Accessibility | 0.208 | 0.189 | 0.093 | **0.087** |
+| Availability | 0.036 | 0.032 | 0.026 | **0.023** |
+| Accessibility | 0.076 | 0.068 | 0.045 | **0.041** |
+| Accommodation | 0.078 | 0.070 | 0.051 | **0.046** |
+| Affordability | 0.025 | 0.022 | 0.018 | **0.017** |
+| Acceptability | 0.011 | 0.010 | 0.010 | **0.009** |
+| Stores with ≤ 5 training reviews, Availability | 0.177 | 0.156 | 0.102 | **0.090** |
+| … Accessibility | 0.208 | 0.184 | 0.090 | **0.082** |
 
 - **B5a** keeps Teresa's model but takes each store's SE from the statewide spread of signals (σ_w / √n) instead of its own few reviews. That alone does most of the work.
 - **B5** models the counts of 1★ / 2–4★ / 5★ reviews directly (ordered logit), with county and store-category levels, non-centred. It's best on every dimension.
-- All fits converged (r-hat ≤ 1.03, no divergences).
+- All fits converged (r-hat ≤ 1.07, no divergences).
 **Full NC fit** (`out/b5_store_scores.csv`):
 
 | | Availability | Accessibility | Accommodation | Affordability | Acceptability |
 |---|---|---|---|---|---|
-| Stores at A's SE floor | 750 | 862 | 882 | 681 | 369 |
-| Median reviews behind A's top-10 stores | **2** | **1** | **1** | **2.5** | **2.5** |
-| Median reviews behind B5's top-10 stores | 29.5 | 33 | 13.5 | 39.5 | 123 |
-| Rank agreement with A (ρ): B5 / B5a | 0.73 / 0.90 | 0.75 / 0.89 | 0.76 / 0.94 | 0.83 / 0.91 | 0.93 / 0.97 |
+| Stores at A's SE floor | 751 | 881 | 895 | 693 | 350 |
+| Median reviews behind A's top-10 stores | **1.5** | **1** | **1** | **2.5** | **3.5** |
+| Median reviews behind B5's top-10 stores | 29.5 | 7 | 19 | 44.5 | 117.5 |
+| Rank agreement with A (ρ): B5 / B5a | 0.74 / 0.90 | 0.74 / 0.88 | 0.69 / 0.92 | 0.82 / 0.90 | 0.93 / 0.97 |
 
 - **A's "best stores" are mostly stores with one or two 5★ reviews.** That's the SE floor. B5's best stores have real evidence behind them.
-- Store scores converged (r-hat ≤ 1.011, no divergences). County and category effects are constrained to sum to zero, so they can't trade off with the overall level. Even so, the spread across categories for Acceptability mixes slowly (r-hat 1.25): store scores are reliable, that one spread is uncertain.
+- Store scores converged (r-hat ≤ 1.010, no divergences). County and category effects are constrained to sum to zero, so they can't trade off with the overall level. Even so, the spread across categories for Acceptability mixes slowly (r-hat 1.17): store scores are reliable, that one spread is uncertain.
 - **Verdict:** adopt B5 in Pipeline B. For the continuous B7 text signal, Pipeline B uses B5a's likelihood with B5's county and category levels.
 
 ### B6 result: 16-minute drive-time markets
@@ -250,33 +260,35 @@ Each store's reviews were split in half at random. Each model was fitted on one 
 | No store within a 16-minute drive | 162 | 489,418 |
 | No store within 32 minutes | 20 | 34,787 |
 
-**On Pipeline A's store scores** (isolating B6; same regression as stage 7: population-weighted, % Black as a share, income in $10k):
+**On Pipeline A's store scores** (isolating B6; same regression as stage 7: population-weighted, % Black as a share, income in $10k; human labels; every reachable store weighted equally):
 
-| % Black coefficient | A: exp(−miles) | B6: visit-weighted mean, 16 min | B6: best store within 16 min |
+| % Black coefficient | A: exp(−miles) | B6: mean of stores within 16 min | B6: best store within 16 min |
 |---|---|---|---|
-| Availability | −0.36 | −0.81 | +0.76 |
-| Accessibility | −0.61 | −1.19 | +0.83 |
-| Accommodation | −0.37 | −0.78 | +1.13 |
-| Affordability | −0.24 | −0.24 (n.s.) | +0.96 |
-| Acceptability | −0.71 | −1.18 | +0.94 |
+| Availability | −0.35 | −0.62 | +0.76 |
+| Accessibility | −0.55 | −1.16 | +0.78 |
+| Accommodation | −0.33 | −0.86 | +1.27 |
+| Affordability | −0.27 | −0.53 | +0.97 |
+| Acceptability | −0.67 | −1.64 | +0.89 |
 | Drive minutes to the nearest store (z) | −1.03 (straight-line miles) | −1.33 | |
 
-- **In tracts with a higher Black share, the typical store within a 16-minute drive scores lower than in A.** The gap is about twice A's on four dimensions.
-- **The best store within reach scores higher there.** Those tracts are mostly urban, with more stores, and the maximum of more stores is higher. Access to *a* good store isn't the gap; the stores people mostly use are.
-- The 32-minute version weakens most effects, and Affordability flips sign. A 32-minute market in a city covers most of the metro, so it no longer describes a neighbourhood.
-- **Store local z** (each store against its shoppers' other options) ranks stores much like the statewide z (ρ 0.93–0.96). It matters most for rural stores, the ones with few competitors.
-- **Foot traffic is optional.** Teresa's method uses no foot-traffic data, so B6 can run without it: `--weights equal` counts every reachable store the same (outputs end in `_equal`). The findings hold, and mostly get stronger:
+All p < 0.001. R² 0.01–0.07.
 
-  | % Black coefficient, typical store within 16 min | A scores, foot traffic | A scores, equal | B scores, foot traffic | B scores, equal |
-  |---|---|---|---|---|
-  | Availability | −0.81 | −0.63 | −0.68 | −0.68 |
-  | Accessibility | −1.19 | −1.33 | −1.69 | −1.77 |
-  | Accommodation | −0.78 | −0.91 | −1.02 | −1.39 |
-  | Affordability | −0.24 | −0.47 | −1.31 | −1.97 |
-  | Acceptability | −1.18 | −1.61 | −1.13 | −1.64 |
+- **In tracts with a higher Black share, the typical store within a 16-minute drive scores lower than in A.** The gap is about twice A's or more on every dimension.
+- **The best store within reach scores higher there.** Those tracts are mostly urban, with more stores, and the maximum of more stores is higher. Access to *a* good store isn't the gap; the stores people mostly use are.
+- **32-minute markets** give similar coefficients with equal weights (A scores −0.45 to −1.74; B scores −0.93 to −1.99), and Affordability keeps its negative sign. The Affordability sign flip reported before (+0.98) appeared only in the foot-traffic-weighted run. A 32-minute market in a city still covers most of the metro, so it no longer describes a neighbourhood.
+- **Store local z** (each store against its shoppers' other options) ranks stores much like the statewide z (ρ 0.92–0.97). It matters most for rural stores, the ones with few competitors.
+- **No foot traffic.** Teresa's method uses no foot-traffic data, and neither does B6: every reachable store counts the same (outputs end in `_equal`). An earlier version weighted stores by licensed Advan visits; it agreed in direction, and it is no longer part of the pipeline. Human labels:
+
+  | % Black coefficient, typical store within 16 min | A scores, equal | B scores, equal |
+  |---|---|---|
+  | Availability | −0.62 | −0.81 |
+  | Accessibility | −1.16 | −1.96 |
+  | Accommodation | −0.86 | −1.45 |
+  | Affordability | −0.53 | −1.80 |
+  | Acceptability | −1.64 | −1.82 |
 
 - **Caveats:**
-  - With foot-traffic weights on, market weights are each store's total Advan visits. Which stores *this tract's* residents use needs the per-store home block groups (the Dewey key was rejected, `grocery-foot-traffic/README.md`).
+  - Which stores *this tract's* residents use would need the per-store home block groups (the Dewey key was rejected, `grocery-foot-traffic/README.md`). Equal weights treat a corner store and a supercenter alike.
   - Stores outside NC aren't in the study, so border tracts look worse than they are.
 
 ### B7 result: sentiment from the text
@@ -286,12 +298,14 @@ Each store's reviews were split in half at random. Each model was fitted on one 
   - Its score correlates 0.80 with the 1–5 stars.
 - Applied to each of the 2.1M sentences. A review's sentiment on a dimension is the mean over its sentences in that dimension.
 
-| Gold-set polarity ("+" vs "−" for each labeled dimension) | Text | Stars |
+| Human-gold polarity ("+" vs "−" for each consensus dimension) | Text | Stars |
 |---|---|---|
-| All 424 labeled pairs | **84%** | 64% (stars say "neutral" for 33%) |
-| Reviews with 2–4 stars (138 pairs) | **66%** | 0% (always neutral) |
+| All 377 labeled pairs | **87%** | 68% (stars say "neutral" for 31%) |
+| Reviews with 2–4 stars (116 pairs) | **72%** | 0% (always neutral) |
 
-- The stars can't say anything about a 2–4★ review. That's a third of the labeled evidence. The text gets two-thirds of it right.
+(On Claude's stand-in: 84% vs 64% on 424 pairs, 66% vs 0% on 138. Computed from the saved sentence sentiments; the classifier was not retrained.)
+
+- The stars can't say anything about a 2–4★ review. That's almost a third of the labeled evidence. The text gets nearly three-quarters of it right.
 - Clearly mixed reviews (one dimension above +0.3, another below −0.3) are rare: 1.1%. Most of the gain is on 2–4★ reviews, not mixed ones.
 - Store scores from text and from stars rank stores alike (ρ 0.82–0.94).
 - **Verdict:** adopt in Pipeline B. Stage 6's star signal stays in A.
@@ -301,52 +315,55 @@ Each store's reviews were split in half at random. Each model was fitted on one 
 All adopted switches on:
 - B2 sentence topics;
 - B4 definitions (sentence by sentence, τ 0.15, δ 0.10);
-- the automatic generic filter (4 topics) until people check the sentence topics;
+- the human sentence-topic check (17 of 83 topics invalid; the automatic generic filter, 4 topics, before 2026-11-28);
 - B7 text sentiment;
 - B5 pooling with county and category levels;
 - B6 16-minute markets.
 
 A star-signal variant ("B-stars") isolates B7.
 
-**Coverage.** 877,751 reviews (90%) count toward at least one dimension, against 69% in A.
+**Coverage.** 768,528 reviews (79%) count toward at least one dimension, against 76% in A. (Provisional: 90% and 69%. B lost coverage because people marked 17 sentence topics invalid where the filter had 4; A gained because the second look kept six brand-and-place topics.)
 
 | Share of reviews counting toward | A | B |
 |---|---|---|
-| Availability | 11% | 48% |
-| Accessibility | 5% | 15% |
-| Accommodation | 6% | 36% |
-| Affordability | 18% | 27% |
-| Acceptability | 58% | 66% |
+| Availability | 12% | 38% |
+| Accessibility | 4% | 10% |
+| Accommodation | 5% | 26% |
+| Affordability | 19% | 23% |
+| Acceptability | 64% | 53% |
 
-The Availability share is the number to watch. The B4 definitions send product topics ("great produce section") there. The human gold set decides whether that's right (see B4).
+The Availability share was the number to watch: the B4 definitions send product topics ("great produce section") there. The human gold set backs it: people marked Availability on 45% of gold reviews, and B's Availability precision is 0.73 (recall 0.71); A finds 21% of those labels (section 6).
 
 **Store rankings against A (ρ):**
 
 | | Availability | Accessibility | Accommodation | Affordability | Acceptability |
 |---|---|---|---|---|---|
-| B vs A | 0.57 | 0.45 | 0.43 | 0.58 | 0.85 |
-| B-stars vs A | 0.64 | 0.53 | 0.48 | 0.70 | 0.90 |
-| B vs B-stars | 0.92 | 0.87 | 0.92 | 0.86 | 0.94 |
+| B vs A | 0.57 | 0.45 | 0.36 | 0.57 | 0.86 |
+| B-stars vs A | 0.64 | 0.53 | 0.43 | 0.70 | 0.91 |
+| B vs B-stars | 0.92 | 0.84 | 0.93 | 0.86 | 0.94 |
 
-- B and A agree on Acceptability and differ a lot on the four smaller dimensions.
-- Most of the difference comes from *which reviews count* (sentences, definitions) and from pooling, not from text sentiment (B vs B-stars ≥ 0.86).
-- Convergence: store scores r-hat ≤ 1.011, no divergences. The hyperparameter r-hats are ≤ 1.16, and the worst is Acceptability's category spread.
+- B and A agree on Acceptability and differ a lot on the four smaller dimensions (provisional: 0.57, 0.45, 0.43, 0.58, 0.85).
+- Most of the difference comes from *which reviews count* (sentences, definitions) and from pooling, not from text sentiment (B vs B-stars ≥ 0.84).
+- Convergence: store scores r-hat ≤ 1.011, no divergences. The hyperparameter r-hats are ≤ 1.13, and the worst is Accommodation's (text signal).
 
-**Statewide tract regression** (B scores; B6 16-minute markets; same model as stage 7). % Black coefficient:
+**Statewide tract regression** (B scores; B6 16-minute markets, every reachable store weighted equally; same model as stage 7). % Black coefficient:
 
 | Outcome | A (stage 7) | B: typical store within 16 min | B: best store within 16 min |
 |---|---|---|---|
-| Availability | −0.36 | −0.68 | +0.92 |
-| Accessibility | −0.61 | **−1.69** | +1.22 |
-| Accommodation | −0.37 | −1.02 | +1.77 |
-| Affordability | −0.24 | **−1.31** | +1.76 |
-| Acceptability | −0.71 | −1.13 | +0.93 |
+| Availability | −0.35 | −0.81 | +0.85 |
+| Accessibility | −0.55 | **−1.96** | +1.21 |
+| Accommodation | −0.33 | −1.45 | +1.56 |
+| Affordability | −0.27 | **−1.80** | +1.75 |
+| Acceptability | −0.67 | −1.82 | +0.95 |
 | Drive minutes to the nearest store | −1.03 (miles) | −1.33 | |
 
+All p < 0.001. (Provisional, equal weights: −0.68, −1.77, −1.39, −1.97, −1.64.)
+
 - **Pipeline B finds the same direction as A and larger gaps.** Statewide, tracts with a higher Black share are closer to a store, but the stores typically reachable in 16 minutes score lower on every dimension.
-- The biggest change from A is **Affordability**: from −0.24 to −1.31 once pooling stops rewarding one-review stores and price sentences are scored by their own text.
+- The biggest changes from A are **Accessibility** and **Affordability**: from −0.55 to −1.96 and from −0.27 to −1.80, once pooling stops rewarding one-review stores and sentences are scored by their own text.
+- The human labels moved B's gaps by at most 0.2: larger on Availability, Accessibility and Acceptability, smaller on Affordability.
 - The best reachable store is *better* in those tracts. More stores means a higher maximum.
-- R² stays small (0.01–0.08). Race and income explain little of the variation in what's reachable.
+- R² stays small (0.02–0.19). Race and income explain little of the variation in what's reachable.
 
 ### Raleigh case study (`b_raleigh.py`, for Caroline's presentation)
 
@@ -355,37 +372,39 @@ The Availability share is the number to watch. The B4 definitions send product t
 | | Availability | Accessibility | Accommodation | Affordability | Acceptability |
 |---|---|---|---|---|---|
 | **A frozen** (her model on our scrape) | **0.90** | **0.95** | **0.93** | **0.91** | **0.95** |
-| A NC refit | 0.17 | 0.40 | 0.43 | 0.59 | 0.93 |
-| B | 0.25 | 0.10 | 0.03 | 0.40 | 0.88 |
+| A NC refit | 0.16 | 0.39 | 0.63 | 0.55 | 0.94 |
+| B | 0.24 | 0.11 | 0.11 | 0.42 | 0.86 |
 
-**Tracts** (Wake; % Black coefficient):
+The human labels raise A's Accommodation agreement (0.43 → 0.63); the rest move by 0.04 or less. The frozen arm doesn't use our labels.
+
+**Tracts** (Wake; % Black coefficient; B uses 16-minute markets with every store weighted equally):
 
 | | Teresa (Table 5.3) | A, within 1 mi of her stores (63 tracts) | B, same tracts | A, all Wake (230) | B, all Wake |
 |---|---|---|---|---|---|
-| Availability | −0.48 | −0.16 | −0.13 | −0.36* | −0.13 |
-| Accessibility | −0.24 | −0.02 | +0.24 | −0.40* | +0.10 |
-| Accommodation | −0.15 | −0.92* | +0.11 | −0.38* | −0.02 |
-| Affordability | **+1.64** | −0.58* | −0.10 | −0.41* | −0.05 |
-| Acceptability | −0.12 | −0.46 | +0.07 | −0.94* | −0.06 |
+| Availability | −0.48 | −0.19 | −0.20 | −0.38* | +0.04 |
+| Accessibility | −0.24 | +0.01 | −0.23 | −0.29 | −0.15 |
+| Accommodation | −0.15 | −0.50 | +0.15 | −0.20 | +0.15 |
+| Affordability | **+1.64** | −0.66* | +0.38 | −0.45* | +1.06* |
+| Acceptability | −0.12 | −0.51 | +0.08 | −0.65* | +0.15 |
 
-\* p < 0.05. None of B's Wake coefficients is significant.
+\* p < 0.05. B's all-Wake Affordability (+1.06, p < 0.01) is its only significant Wake coefficient at 16 minutes; it was −0.05 (n.s.) in the foot-traffic-weighted version, so it depends on the market weights.
 
 **What this means for a Raleigh talk:**
 - **Use the frozen arm to compare with Teresa.** It reproduces her store rankings (ρ 0.90–0.95, D8). The NC refit and Pipeline B measure the four smaller dimensions differently, so they don't line up with her stores. They agree with her only on Acceptability.
-- **Her Affordability result (+1.64) depends on her 49 stores.** It reproduces almost exactly from her own store scores (D9). With every Wake store in the data, it reverses (A) or vanishes (B).
-- **16-minute markets don't separate Raleigh tracts.** The median Wake tract reaches 105 stores within 16 minutes, so neighbouring tracts share nearly the same market. **With 8-minute markets** (median 21 stores; 213 of 230 tracts have one), the gaps appear:
+- **Her Affordability result (+1.64) depends on her 49 stores.** It reproduces almost exactly from her own store scores (D9). With every Wake store in the data, it reverses in A (−0.45). In B it is positive with equal market weights (+1.06) but vanished with foot-traffic weights (−0.05), so B can't settle it.
+- **16-minute markets don't separate Raleigh tracts.** The median Wake tract reaches 105 stores within 16 minutes, so neighbouring tracts share nearly the same market. **With 8-minute markets** (median 21 stores; 213 of 230 tracts have one), the gaps appear (human labels, every store weighted equally, 211 tracts):
 
   | % Black coefficient, all Wake, 8-minute markets | A scores | B scores |
   |---|---|---|
-  | Availability | −2.00* | **−2.03*** |
-  | Accessibility | −0.68 | −0.94 |
-  | Accommodation | −1.36* | **−1.63*** |
-  | Affordability | −1.79* | −0.59 |
-  | Acceptability | −1.44* | **−1.30*** |
+  | Availability | **−2.09*** | **−2.71*** |
+  | Accessibility | −1.10 | **−1.97*** |
+  | Accommodation | −0.64 | **−1.82*** |
+  | Affordability | −1.18* | −0.10 |
+  | Acceptability | **−2.62*** | **−2.20*** |
 
-  Without foot-traffic weights (`b_raleigh.py --weights equal`) the Wake gaps are larger and Accessibility becomes significant too (B: Availability −3.21, Accessibility −2.59, Accommodation −1.98, Acceptability −2.34, all p < 0.01; Affordability −0.07, n.s.).
+  \* p < 0.05; bold: p < 0.01. Provisional, equal weights: A −1.92, −2.63, −1.24, −1.99, −4.15; B −3.21, −2.59, −1.98, −0.07, −2.34. The foot-traffic-weighted version (provisional: A −2.00, −0.68, −1.36, −1.79, −1.44; B −2.03, −0.94, −1.63, −0.59, −1.30) can't be rerun.
 
-  In plain terms: in Wake, a tract whose population is 10 points more Black has typical stores within an 8-minute drive that score about 0.2 SD lower on Availability, and about 0.13–0.16 SD lower on Accommodation and Acceptability. Both pipelines agree on these three. Affordability depends on the pipeline. **For Raleigh, 8-minute markets are the version to present.**
+  In plain terms: in Wake, a tract whose population is 10 points more Black has typical stores within an 8-minute drive that score about 0.2–0.3 SD lower on Availability and Acceptability, in both pipelines. Accessibility and Accommodation are lower in B (about 0.2 SD) but no longer significant in A once the human topic check is in. Affordability depends on the pipeline. **For Raleigh, 8-minute markets are the version to present.**
 - Top stores agree across methods where it matters: Lidl leads Affordability; Harris Teeter and Publix lead Acceptability and Accommodation.
 
 ---
@@ -395,7 +414,8 @@ The Availability share is the number to watch. The B4 definitions send product t
 Shared setup:
 - Store scores in these tests are Teresa's raw store × dimension means before pooling, for stores with ≥ 20 reviews on that dimension.
 - "ρ" is Spearman rank correlation between two versions of the store scores.
-- Topics drafted as general praise or no clear subject are set aside until the human check.
+- Invalid topics (the human topic check since 2026-11-28; before, the drafted general-praise and no-clear-subject topics) are set aside.
+- The gold set is the human consensus since 2026-11-28 (222 reviews with a consensus dimension; before, Claude's stand-in, 234). D3 was not rerun (it needs the topic-grid fits, which a clone doesn't have), so its gold numbers are on the stand-in.
 - Code: `NC Pipeline/decisions/`. Results: `decisions/out/*.json`.
 
 ### D1. Which definition text did Teresa use, and which is better?
@@ -410,12 +430,13 @@ Shared setup:
   |---|---|---|
   | Reproduces her Raleigh probabilities | **max diff 0.0016, top dimension 41/41** | max diff 0.51, 21/41 |
   | Matches her 9 human-scored topics | **9/9** | 3/9 |
-  | Gold hit rate, whole paragraph (direct / topic) | **0.79 / 0.78** | 0.65 / 0.62 |
-  | Gold macro-F1 (balance across the 5 dims) | 0.44 | 0.40 (**0.49** when each sentence is embedded separately and averaged) |
+  | Gold hit rate, whole paragraph (direct / topic) | **0.80 / 0.81** | 0.65 / 0.60 |
+  | Gold macro-F1 (balance across the 5 dims) | 0.45 | 0.40 |
 
-  - Always guessing "Acceptability" already scores 0.68, so first-person's higher hit rate comes mostly from Acceptability.
+  (Human gold. Stand-in: 0.79 / 0.78 vs 0.65 / 0.62; macro-F1 0.44 vs 0.40.)
+  - Always guessing "Acceptability" already scores 0.74 on the human gold (0.68 on the stand-in), so first-person's higher hit rate comes mostly from Acceptability.
   - Every version finds Availability poorly (recall about 0.2).
-  - The literature's one-line definitions (slide 9) are worst (0.51).
+  - The literature's one-line definitions (slide 9) are worst (0.50).
 - **Verdict.**
   - **Pipeline A uses first-person.** It's provably what the thesis used.
   - Neither text is good on the four smaller dimensions. Pipeline B should write better definitions (B4).
@@ -431,8 +452,9 @@ Shared setup:
   | Reviews counting toward any dimension | 69% | 78% |
   | Dimensions per review | 0.97 | 1.42 |
   | Reviews counting toward Availability / Accessibility | 10.5% / 4.8% | 21.5% / 11.5% |
-  | Gold precision / recall / F1 | 0.70 / 0.45 / 0.54 | 0.63 / **0.67** / **0.65** |
-  | Store-score agreement (ρ) | | 0.85–0.87 on Availability, Accessibility, Affordability; 0.93 Accommodation; 0.99 Acceptability |
+  | Gold precision / recall / F1 (human) | 0.72 / 0.49 / 0.58 | 0.64 / **0.68** / **0.66** |
+  | Gold precision / recall / F1 (stand-in) | 0.70 / 0.45 / 0.54 | 0.63 / 0.67 / 0.65 |
+  | Store-score agreement (ρ) | | 0.84–0.86 on Availability, Accessibility, Affordability; 0.91 Accommodation; 0.99 Acceptability |
 
 - **Verdict.**
   - Replication first, as the memo recommended. Store rankings mostly survive (ρ ≥ 0.85).
@@ -441,7 +463,7 @@ Shared setup:
 ### D3. How many topics: 44, 83 or 168?
 - **Test.** The full stage-4 route at each cluster size, then compare gold scores and store rankings.
 - **Results.**
-  - Gold F1: 0.59 at 44 topics, 0.60 at 83, 0.60 at 168.
+  - Gold F1 (stand-in gold, provisional topic list; not rerun): 0.59 at 44 topics, 0.60 at 83, 0.60 at 168.
   - Store rankings against 83 topics: ρ 0.87–0.996 for 44 topics and 0.90–0.994 for 168.
 - **Verdict.** **Keep 83.** The choice barely moves the results, and 83 is half the human-check work of 168.
 
@@ -450,15 +472,15 @@ Shared setup:
 - **Results.**
   - Reviews with a dimension: 304K → 674K.
   - Stores with ≥ 20 Availability reviews: 529 → 1,554. Accessibility: 277 → 541.
-  - Store rankings with and without reassignment: ρ 0.88–0.96.
-  - Reassigned outliers are a bit less precise on the gold set (0.65 vs 0.75) with similar recall.
+  - Store rankings with and without reassignment: ρ 0.87–0.94.
+  - Reassigned outliers are about as precise on the human gold set as reviews HDBSCAN placed itself (0.70 vs 0.75; stand-in: 0.65 vs 0.75), with similar recall (0.48 vs 0.49).
 - **Verdict.** **Yes, reassign.** It's what Teresa did, it triples coverage, and it barely changes the ranking of stores that were already scored.
 
 ### D5. Merge near-duplicate topics before the human check?
 - **Results.**
   - In 20 of the 23 draft groups, every topic shares the same top dimension. 22 of 23 very close pairs (cosine ≥ 0.85) share it too.
   - Merging cuts what a person has to score from 83 items to 41.
-  - Store rankings: unchanged for Acceptability (ρ 0.998), 0.85–0.92 for the others. That shift comes from second and third labels.
+  - Store rankings: unchanged for Acceptability (ρ 0.99) and Accommodation (1.00), 0.86–0.88 for the others. That shift comes from second and third labels.
 - **Verdict.** **Yes, merge for the check.** Store scores keep the per-topic labels from stage 4. The app copies each group's human score to every topic in it.
 
 ### D6. Which arm feeds the final scores: Teresa's frozen Raleigh model, or a model refit on NC?
@@ -467,7 +489,7 @@ Shared setup:
   | | Frozen Raleigh model | NC refit (A) |
   |---|---|---|
   | **Raleigh reproduction**, 42 of her 49 stores, our newer scrape, ρ vs her pooled scores | **0.87, 0.90, 0.91, 0.87, 0.94** | 0.18, 0.42, 0.44, 0.54, 0.92 |
-  | Gold F1 (NC reviews) | 0.50 | **0.54** |
+  | Gold F1 (NC reviews, human gold) | 0.53 | **0.58** |
   | Asian grocery reviews with a dimension | 55% | **74%** |
 
   - The two arms agree on store rankings for Acceptability (0.98) and less on the rest (0.74–0.85).
@@ -485,8 +507,9 @@ Shared setup:
   | ρ vs her pooled store scores | Availability | Accessibility | Accommodation | Affordability | Acceptability |
   |---|---|---|---|---|---|
   | Frozen arm (her model on our scrape) | **0.90** | **0.95** | **0.93** | **0.91** | **0.95** |
-  | NC refit | 0.17 | 0.40 | 0.43 | 0.59 | 0.93 |
+  | NC refit | 0.16 | 0.39 | 0.63 | 0.55 | 0.94 |
 
+  - NC refit on the provisional list: 0.17, 0.40, 0.43, 0.59, 0.93. The human topic check raises Accommodation.
   - Average pooled levels match too: Availability 0.54 vs her 0.56, Affordability 0.52 vs 0.53, Acceptability 0.47 vs 0.48.
   - Side finding: the `_z` column in her `store_scores.csv` is the z of the **raw** means (r = 1.00), while the thesis (eq. 4.18) says pooled. Pipeline A follows the thesis. D9 can't tell the two apart.
 - **Verdict.** Her pipeline is reproduced end to end on new data. The NC refit is a different measurement of the four smaller dimensions, not a broken copy (D6).
@@ -497,9 +520,27 @@ Shared setup:
 - **Results.**
   - Best: Wake tracts within 1 mile of one of her stores (63 tracts), % Black as a share, income in $10,000s.
   - Signs agree on 78% of coefficients. Mean R² error is 0.04.
-  - **Affordability matches almost exactly**: % Black 1.649 vs her 1.640; income 0.042 vs 0.041. Acceptability R² 0.41 vs 0.415.
+  - **Affordability matches almost exactly**: % Black 1.643 vs her 1.640 with her raw-mean z (her `_z` column), 1.666 with her saved pooled z, 1.649 with the pooled z recomputed with the sample SD; income 0.04 vs 0.041. Acceptability R² 0.41 vs 0.415. Her raw-mean z fits Affordability best and the overall R² pattern about as well (mean R² error 0.044 vs 0.041), which agrees with D8: her `_z` column is the z of raw means.
   - Distance to the nearest store matches least (her R² 0.36, ours 0.26). She probably measured distance to all supermarkets, not just her 49.
 - **Verdict.** Units settled (share, $10k). Her exact tract list is unknown, so the Raleigh regression is reproduced only approximately. Ask Teresa for her tract list and her distance-to-nearest store set.
+
+### D11. Does our code reproduce Teresa's numbers from her own inputs? (added 2026-11-28)
+- **Why it matters.** D8 compares on our newer scrape, so it can't separate "different reviews" from "different method". Running Pipeline A's stage 6 on *her* reviews and labels isolates the code.
+- **Test.** `decisions/d11_teresa_inputs.py`: her 25,125 Raleigh reviews with her topic labels (`raleigh_ring_reviews_with_dims.csv`; her 18 invalid topics and the outliers dropped, as her notebook 6 keeps only valid topics) through `step6_store_scores.aggregate()` and `pool_one()`, compared with her saved `store_scores.csv` (49 stores).
+- **Results.**
+
+  | | Availability | Accessibility | Accommodation | Affordability | Acceptability |
+  |---|---|---|---|---|---|
+  | Stores with the same review count | 49/49 | 49/49 | 49/49 | 49/49 | 43/49 |
+  | Raw mean and SE, max difference (same-count stores) | 1e-16 | 1e-16 | 1e-16 | 1e-16 | 1e-16 |
+  | Her z of raw means and of pooled means, max difference | 1e-15 | 1e-15 | 1e-15 | 1e-15 | 1e-15 |
+  | Pooled mean, max / mean difference | 0.005 / 0.001 | 0.003 / 0.001 | 0.004 / 0.001 | 0.002 / 0.001 | 0.004 / 0.001 |
+  | Pooled mean, rank agreement (ρ) | 0.998 | 1.000 | 1.000 | 1.000 | 0.999 |
+
+  - **Counts, raw means and SEs match to machine precision.** The only difference: her saved scores hold 14 more Acceptability labels in 6 stores (1–4 each, almost all 5★) than her shared reviews file. No topic in the file explains them, so her scores came from a slightly different copy of the reviews.
+  - **Pooled means agree within Monte Carlo noise** (she sampled with PyMC's default NUTS, we with nutpie; same model, priors and seed). Her own 95% intervals are 0.16–0.55 wide.
+  - **Her z-scores use the population SD** (ddof=0): both her `_z` (z of raw means, as D8 found) and her `_pooled_z` match exactly with ddof=0 and are off by 2–4% with ddof=1, although her notebook cell 38 calls pandas' `.std()` (ddof=1). Stage 6 now uses ddof=0, so A's z-scores match her outputs. (Statewide this changes z by 0.01%; for 49 stores by 1%.)
+- **Verdict.** **Pipeline A replicates Teresa's method exactly at the code level.** Differences from her published numbers come from inputs: our newer scrape (D8), her unknown tract list (D9) and the 14 labels above. To close them, ask Teresa for her tract list and the reviews file behind `store_scores.csv`.
 
 ### D10. Where do the definitions sit in the space the topics were clustered in?
 - **Why it matters.** Stage 4 matches topics to definitions in the 384-D embedding space, but HDBSCAN found the topics in the 5-D UMAP space. If a definition lands outside "its" topics there, the matching is fragile.
@@ -515,9 +556,9 @@ Shared setup:
   | Acceptability | topic 13 clean + staff (34), topic 0 (11) | 0.78 |
 
   - The reviews nearest the Availability definition really are about selection ("I've never seen a DG that had produce and so many items…"). They sit in **topic 0**, the 58K-review generic "grocery store" topic.
-  - The provisional rules mark topic 0 **invalid**, so Availability's best evidence is dropped before scoring. Topic 0 also holds half the nearest reviews for Accessibility and Accommodation.
+  - The provisional rules marked topic 0 **invalid**, and so does the human check (section 5.1), so Availability's best evidence is dropped before scoring. Topic 0 also holds half the nearest reviews for Accessibility and Accommodation.
 - **Verdict.**
-  - Topic 0 is the most consequential call in the human check. Its label is generic, but its content isn't.
+  - Topic 0 was the most consequential call in the human check. Its label is generic, but its content isn't. **What keeping it invalid costs** (Pipeline A, human labels): Availability evidence 170,148 → 112,219 reviews (−34%), stores with ≥ 20 Availability reviews 1,856 → 1,563, Availability recall on the human gold 0.32 → 0.21, overall gold F1 0.62 → 0.58. Of the 11 random-sample gold reviews in topic 0, raters marked Availability on 5 and no access content on 3, so the content share may be nearer half than the third the second look estimated from 6 samples (small samples both ways).
   - This is also why the sentence route (B2) helps the small dimensions: splitting reviews pulls the selection, parking and hours sentences out of the generic blob.
 
 ### D7. Translate non-English reviews?
@@ -544,6 +585,22 @@ The app has four tabs:
 4. **Export.** Writes `data/step5_manual_scores.csv` in Teresa's format, which stage 6 reads.
 
 Budget about 30 min for merging and 2 min per group. A second person can score a copy for an agreement statistic.
+
+### 5.1 The topic check as done (labels pulled 2026-11-28)
+
+- **One rater, Suyash Sapre, on the web page**, for both topic sets. No second rater, so there is no agreement statistic for the topic check.
+- **Whole-review topics (Pipeline A):** 83 topics in 26 groups; **67 valid, 16 invalid** (0, 12, 20, 23, 33, 36, 37, 38, 40, 47, 57, 60, 61, 63, 65, 80; 221,605 reviews).
+- **Sentence topics (Pipeline B):** 83 topics in 30 groups (2 left with no valid member); **66 valid, 17 invalid**. Sentence topic 33 is invalid.
+- **Second-look revision, 2026-11-28** (each changed note starts "[2026-11-28 second look]"):
+  - Whole-review topics **1, 4, 10, 34, 42, 44** (place, brand and rating words: "nc charlotte", "food great", "dollar general", "target", "supercenter", "stars zero"; **81,558 reviews**) flipped **invalid → valid**, in a new group "Store overall: place, brand, rating words (with content)" scored Availability 2, Accessibility 1, Accommodation 1, Affordability 1, Acceptability 2. Most of their sample reviews discuss real content alongside the brand or rating words.
+  - **Topic 0** ("grocery store", **57,929 reviews**) was deliberately **kept invalid**: 4 of its 6 sample reviews are pure praise. The cost is stated, not hidden: a content minority (about a third of the samples mention selection or freshness, unverified) is lost with it, and D10 showed the reviews nearest the Availability definition sit in Topic 0.
+  - "Expired products" group: Availability 2 → 1.
+  - Sentence topic **33** ("The food is good") **valid → invalid**: half its samples are just that sentence.
+  - Sentence "Location" group: Accessibility 3 → 2, Availability 0 → 1. "Parking" group: Accommodation 0 → 1.
+- **What reaches the scores.** Both pipelines use the topic check as a gate only: a topic's reviews count when it is valid, and their dimensions come from the model (stage 4 for A, B4 definitions for B). The 0–3 group scores are kept in Teresa's format for validation and are not read by any scoring step. So of the second look, only the validity flips (A topics 1, 4, 10, 34, 42, 44 in; B sentence topic 33 out) move any number. The score edits (Expired, Location, Parking) are recorded but change no output.
+- **What the second look changed** (Pipeline A, against the same check without it): Acceptability evidence 548,906 → 621,896 reviews (+13%), Affordability 164,604 → 183,020 (+11%), Availability 107,642 → 112,219 (+4%; stage 4 gives only topic 34 an Availability label); the other two unchanged. Store rankings barely move (stores with ≥ 20 reviews: ρ ≥ 0.96 on every dimension). On the human gold, Acceptability recall rises 0.69 → 0.77 at the same precision (0.81), and overall F1 0.555 → 0.581. In B, making sentence topic 33 ("The food is good", 71,409 sentences, labelled Availability and Acceptability) invalid removes 37,081 reviews from Availability and 31,658 from Acceptability. **Topic 0** kept invalid costs A a third of its Availability evidence (D10).
+- **Against the provisional list.** The provisional draft marked 18 topics invalid (284,316 reviews). The human check agrees on 12, keeps the six second-look topics, and adds four the draft kept (20, 57, 63, 65; 18,847 reviews). Net, 62,711 more reviews count in A than under the provisional list.
+- **Human scores against the model's topic labels** (valid topics): the model's first dimension is one of the rater's top-scored dimensions for 81% of A topics and 82% of B topics. The rater put Availability on top for 28 A topics; stage 4 puts it first for 3. That gap is Teresa's first-person definition text, as in D1.
 
 ---
 
@@ -578,18 +635,37 @@ cd "/home/scsapre/aspatial_food_access_research/NC Pipeline"
 - **Agreement tab:** Cohen's kappa per dimension for any two raters (Claude's stand-in counts as one), a list of disagreements to discuss, and a tally of the "other subject" write-ins.
 - **Time:** about 2–3 hours for 260 reviews. Once two people have labelled, re-run the decision tests on their labels in place of Claude's.
 
-### The current gold set
+### The gold set (human since 2026-11-28)
 
-- **What it is.** 260 NC reviews: 170 random, plus 30 each chosen by keyword for parking/location, hours/payment and stock/selection, so the small dimensions have examples.
-- **How it was labelled.**
-  - Each review is labelled with every dimension it discusses, plus a polarity, using the thesis slide-9 literature definitions.
-  - 26 reviews have no access content.
-  - Files: `decisions/out/gold_sample.csv` and `gold_labels_part*.txt`.
-- **Caveat.** **Claude labelled it, blind to stars and topic, as a stand-in until people do.** Two coding choices matter:
-  - "Selection/variety" was coded Availability. Teresa's first-person text files it under Acceptability.
-  - "Layout, checkout and pickup" was coded Accommodation.
+- **What it is.** 260 NC reviews: 170 random, plus 30 each chosen by keyword for parking/location, hours/payment and stock/selection, so the small dimensions have examples (`decisions/out/gold_sample.csv`).
+- **Who labelled it** (web page, blind to stars, store, topic and each other): Suyash Sapre 260, Caroline Folsom 260, John Kearby 242, Srajan Rastogi 56, Benjamin Lake 23, Benjamin Rachunok 1 (842 labels; one more rater opened the page but saved nothing). 242 reviews have 3+ raters, 23 have 5 or more (one has 6), 18 have only 2.
+- **The answer key** is the majority vote on the 242 reviews with 3+ raters (`decisions/labels/gold_consensus.csv`): a dimension counts when more than half the raters mark it, with the most common polarity. 222 of them have at least one dimension. `decisions/common.gold()` uses it automatically. Claude's earlier stand-in (`gold_labels_part*.txt`) is kept for comparison.
+- **Agreement.** Fleiss' kappa on the 23 reviews with five raters (first five by rater id), and Cohen's kappa for the two raters who did all 260:
 
-  Two human raters on the same reviews would turn the gold set into a real measurement. That's the plan's Phase 3.
+  | Dimension | Fleiss, discussed or not (23 reviews, 5 raters) | Fleiss, with polarity | Cohen, Suyash vs Caroline (260), discussed | Raw agreement, Suyash vs Caroline |
+  |---|---|---|---|---|
+  | Availability | 0.76 | 0.79 | 0.84 | 92% |
+  | Accessibility | 0.58 | 0.52 | 0.74 | 95% |
+  | Accommodation | **0.19** | 0.26 | 0.68 | 88% |
+  | Affordability | 0.80 | 0.81 | 0.95 | 98% |
+  | Acceptability | **0.21** | 0.50 | 0.70 | 86% |
+
+  - **Accommodation and Acceptability are below 0.4 among the five raters.** Acceptability's low score is partly the kappa paradox: 85% of the five-rater marks say "discussed", so the few disagreements weigh heavily (with polarity it is 0.50). Accommodation is a real disagreement: checkout, layout and policies are read differently. Results on those two dimensions need a caveat.
+  - The two full raters agree well on every dimension (Cohen 0.68–0.95). The five-rater estimate rests on 23 reviews only.
+  - "No access content" agrees poorly (Fleiss 0.14).
+- **Accuracy of each pipeline against the human answer key** (222 reviews; a review's predicted dimensions vs the consensus; precision / recall):
+
+  | Dimension (gold count) | A (NC refit) | A frozen | B |
+  |---|---|---|---|
+  | Availability (101) | 0.58 / 0.21 | 0.78 / 0.07 | **0.73 / 0.71** |
+  | Accessibility (26) | 0.65 / 0.42 | 0.43 / 0.46 | 0.34 / 0.54 |
+  | Accommodation (53) | 0.71 / 0.28 | 0.74 / 0.26 | 0.43 / 0.57 |
+  | Affordability (54) | 0.53 / 0.37 | 0.73 / 0.30 | **0.66 / 0.70** |
+  | Acceptability (165) | 0.81 / 0.77 | 0.87 / 0.69 | **0.94 / 0.78** |
+  | All pairs, micro F1 | 0.58 | 0.53 | **0.70** |
+
+  On the stand-in the same F1s were 0.54, 0.50 and 0.70: the human key raises A a little and leaves B where it was. B's gain is recall on Availability and Affordability; it over-predicts Accessibility and Accommodation (precision 0.34 and 0.43). A misses four of five Availability labels.
+- **Two coding choices** in the raters' rules (shared with the stand-in): "selection/variety" is Availability (Teresa's first-person text files it under Acceptability), and "layout, checkout and pickup" is Accommodation.
 
 ---
 
@@ -651,18 +727,19 @@ underlying traits there are. Here a store plays the person and a topic group pla
 ## 9. Open items
 
 **Needs people:**
-- [ ] **Topic check** (stage 5), **gold labels** (5 raters per review) and the optional **sentence-topic check**, on the labeling page, Wednesday. Topic 0 is the most important call (D10).
-- [ ] Then `./run_after_labeling.sh --csv <folder>`, which does every rerun. Afterwards replace the provisional numbers in this guide.
+- [x] **Topic check** (stage 5), **gold labels** and the **sentence-topic check**, on the labeling page. Pulled 2026-11-28 (sections 5.1 and 6).
+- [x] `./run_after_labeling.sh --json <folder>` rerun on the human labels; numbers in this guide replaced (2026-11-28).
+- [ ] *Optional, would strengthen the labels:* a second topic-check rater (only one person did it), and more reviews with five raters (23 now; Accommodation and Acceptability agreement is low).
+- [ ] *Optional:* revisit Topic 0. Keeping it invalid costs a third of A's Availability evidence (D10).
 
 **Needs outside answers:**
 - [ ] Ask Teresa for (a) her Raleigh tract list, (b) the store set behind "distance to nearest store", and (c) whether the thesis used raw-mean or pooled z (her data file and her text disagree).
-- [ ] *Optional (Teresa's method uses no foot-traffic data):* renew the Dewey API key, then pull per-store visitor home block groups (`grocery-foot-traffic/README.md`, "Not done yet"). B6 would then weight each tract's market by where *its* residents shop, not by stores' total visits.
 - [ ] Copy `NC Pipeline/data/exports/NC_Grocery_POIs_v2.xlsx` to the scraping repo's `Data/exports/` (on the scraping machine) and tick item 2 of `Reviews Data/HANDOFF.md`.
 - [ ] Zip the scraping repo (without `Auth/` and `Data/`) from Suyash's PC and upload it to Drive.
 
 **Analysis, can run any time:**
 - [ ] B6 counts only the study's NC stores, so border tracts look worse than they are. Adding stores across the state line would fix it.
-- [ ] B6's 32-minute market flips the Affordability result. Decide whether 32 minutes stays as the sensitivity case or becomes a rural-only fallback (`E_*_fallback` already does that).
+- [ ] Decide whether B6's 32-minute market stays as the sensitivity case or becomes a rural-only fallback (`E_*_fallback` already does that). (Its Affordability sign flip appeared only with foot-traffic weights.)
 
 **Done at handoff (2026-11-15):**
 - [x] Stage 7 for the frozen arm (`step7_tracts_frozen.csv`): same direction as the NC arm, smaller on Availability (−0.12) and Affordability (−0.14).
@@ -716,3 +793,11 @@ underlying traits there are. Here a store plays the person and a topic group pla
   - The handover ends at raw store × dimension scores. `build_drive_package.py` writes `data/scores/store_raw_dimension_scores.csv` (`raw_store_scores()`: A and A-frozen stage 6 raw columns, B's per-review text sentiment averaged per store; SE without Teresa's 1e-6 floor, blank at n = 1; test `NC Pipeline/tests/test_raw_store_scores.py`).
   - Pooled, z-score, tract, regression and Raleigh files moved to `data/exploratory/`. The deck shows the handover line and moves the tract results to backup.
   - The labeling page (`labeler.html`, now with name sign-in) and its topic-only copy `topic_check.html` are in the repo and the Drive build.
+- **2026-11-28 (human labels; rebuilt on a new machine)**:
+  - Rebuilt on a new machine on 2026-11-28 after the lab VM was wiped: code from the git bundle (branch `handover/raw-store-scores` plus the uncommitted labeling-page edits), data from the Drive package (`place_data.sh`, checksums verified), Python 3.12 environment without RAPIDS (not needed unless topics are refit, which must not happen now). Review embeddings regenerated with `step1_embed.py` (2 minutes on an RTX 5000 Ada): same reviews in the same order, and `step4_match.py` on them reproduces the original step 4 labels for **100.000%** of reviews (975,388 of 975,388; topic similarities within 1e-6). The original step 4 file was kept.
+  - Foot traffic dropped from the pipeline (the licensed Advan file was lost with the VM, and Teresa's method uses none). `run_after_labeling.sh` runs only the equal-weight B6 and Raleigh steps, `b6_local_market.py` and `b_raleigh.py` default to `--weights equal`, and the Drive package no longer has visits-weighted files. Every B6 and Raleigh number in this guide is the equal-weight version.
+  - Exact replication check added (D11): Pipeline A's stage 6 on Teresa's own inputs. It showed her saved z-scores use the population SD (ddof=0), so stage 6 now does too (her notebook cell would give ddof=1; the effect is 1% for her 49 stores and 0.01% statewide). D9 now uses her saved z columns instead of recomputing them.
+  - B5's holdout test rerun on the human labels (`--with-b5`).
+  - D3 skipped: it needs `data/step3_grid/` (topic-grid fits, not in the Drive package; only a refit rebuilds them). Its result is kept from the provisional run.
+  - Fixed a bug in `run_after_labeling.sh`: step 3 (`step6_store_scores.py --arm frozen`) had no `--tag frozen`, so it overwrote the NC arm's `step6_store_scores.csv` and `step6_meta.json` with frozen-arm results (and the Drive build then reported the labels as provisional). The 2026-11-15 sandbox test would have had the same problem. The VM's earlier outputs were not affected.
+  - Human labels imported (pulled 2026-11-28): gold set from 6 raters (242 reviews with 3+ raters), topic checks by one rater with a second-look revision (section 5.1). Everything from stage 6 on rerun with `run_after_labeling.sh --json`. All label-dependent numbers in this guide replaced and marked; rater agreement and accuracy against the human key added (section 6); the cost of keeping Topic 0 invalid added to D10.

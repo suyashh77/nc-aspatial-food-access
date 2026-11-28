@@ -31,8 +31,8 @@ from step7_tracts import nc_tracts, wls
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--scores", choices=["a", "b5", "b"], default="a")
-ap.add_argument("--weights", choices=["visits", "equal"], default="visits",
-                help="visits = Advan foot traffic (Dewey; optional data, not in Teresa's method); equal = every reachable store counts the same")
+ap.add_argument("--weights", choices=["visits", "equal"], default="equal",
+                help="equal = every reachable store counts the same (what the pipeline uses); visits = Advan foot traffic, needs the licensed grocery-foot-traffic/stores.csv, which the project no longer has")
 args = ap.parse_args()
 
 if args.scores == "a":

@@ -11,7 +11,8 @@ As in her notebook 6:
   4. One model per dimension:  ybar_j ~ N(theta_j, se_j),  theta_j ~ N(mu, tau),  mu ~ N(0, 0.5),  tau ~ HalfN(0.5).
      2,000 draws, 2,000 tuning, 4 chains, target_accept 0.95, seed 123. Sampled with nutpie (same model, faster
      than PyMC's default sampler; the posterior is the same).
-  5. z = (pooled mean - mean of pooled means) / SD across stores.
+  5. z = (pooled mean - mean of pooled means) / SD across stores, population SD (ddof=0): her saved store_scores.csv
+     matches ddof=0 exactly (both _z and _pooled_z; D11), although her notebook cell 38 would give ddof=1.
 Only change: stores are labelled with the store name (her code used the reviewer's name, a labelling bug).
 
 Outputs (data/): step6_store_scores[_tag].csv, step6_store_dim_long[_tag].csv, step6_pooling_summary[_tag].csv, step6_meta[_tag].json
@@ -138,7 +139,7 @@ def main() -> None:
         wide[f"{dim}_pooled_hi95"] = pd.Series(np.quantile(th, 0.975, axis=1), index=df.index)
         wide[f"{dim}_shrinkage"] = wide[f"{dim}_pooled_mean_signal"] - wide[f"{dim}_raw_mean_signal"]
         pm_ = wide[f"{dim}_pooled_mean_signal"]
-        wide[f"{dim}_pooled_z"] = (pm_ - pm_.mean()) / pm_.std()
+        wide[f"{dim}_pooled_z"] = (pm_ - pm_.mean()) / pm_.std(ddof=0)     # as in her saved outputs (D11)
         sm = az.summary(idata, var_names=["mu", "tau"])
         rhat_theta = float(az.rhat(idata, var_names=["theta"])["theta"].max())
         ess_theta = float(az.ess(idata, var_names=["theta"])["theta"].min())

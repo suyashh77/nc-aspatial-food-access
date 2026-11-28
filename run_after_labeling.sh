@@ -50,7 +50,7 @@ fi
 
 # 2. Pipeline A: store scores (both arms, statewide and Raleigh), then tract scores
 step 02_stage6_nc              "$A" "$PY" step6_store_scores.py
-step 03_stage6_frozen          "$A" "$PY" step6_store_scores.py --arm frozen
+step 03_stage6_frozen          "$A" "$PY" step6_store_scores.py --arm frozen --tag frozen   # untagged would overwrite the NC arm
 step 04_stage6_raleigh         "$A" "$PY" step6_store_scores.py --stores raleigh --tag raleigh
 step 05_stage6_raleigh_frozen  "$A" "$PY" step6_store_scores.py --arm frozen --stores raleigh --tag raleigh_frozen
 step 06_stage7_nc              "$A" "$PY" step7_tracts.py
@@ -58,20 +58,26 @@ step 07_stage7_frozen          "$A" "$PY" step7_tracts.py --arm frozen
 
 # 3. Decision tests (switch to the human gold set on their own once 200+ reviews have a consensus)
 step 08_d1_definitions         "$A" "$PY" decisions/d1_definitions.py
-step 09_d2_d7                  "$A" "$PY" decisions/d2_d7.py all
+# D3 (44 / 83 / 168 topics) reads the HDBSCAN grid fits in data/step3_grid/, which the Drive package leaves out and only
+# a topic refit rebuilds. Without them D3 is skipped and its earlier result kept.
+if [[ -d "$A/data/step3_grid" ]]; then
+  step 09_d2_d7                "$A" "$PY" decisions/d2_d7.py all
+else
+  echo "No NC Pipeline/data/step3_grid/ (topic-grid fits, not in the Drive package): skipping D3, keeping its earlier result."
+  step 09_d2_d7                "$A" "$PY" decisions/d2_d7.py sentences outliers merge arms language
+fi
 step 10_d8_raleigh             "$A" "$PY" decisions/d8_raleigh_reproduction.py
 step 11_d9_table53             "$A" "$PY" decisions/d9_table53.py
 step 12_d10_umap               "$A" "$PY" decisions/d10_definitions_in_umap.py
+step 12b_d11_teresa_inputs     "$A" "$PY" decisions/d11_teresa_inputs.py
 
 # 4. Pipeline B: definitions re-tuned on the human gold set, then scores, drive-time markets, Raleigh
 step 13_b4_definitions         "$B" "$PY" b4_definitions.py
 if [[ $WITH_B5 == 1 ]]; then step 14_b5_pooling "$B" "$PY" b5_pooling.py; fi
 step 15_b_pipeline             "$B" "$PY" b_pipeline.py
-step 16_b6_scores_a            "$B" "$PY" b6_local_market.py --scores a
+# Drive-time markets count every reachable store the same (no foot-traffic data; Teresa's method uses none)
 step 17_b6_scores_a_equal      "$B" "$PY" b6_local_market.py --scores a --weights equal
-step 18_b6_scores_b            "$B" "$PY" b6_local_market.py --scores b
 step 19_b6_scores_b_equal      "$B" "$PY" b6_local_market.py --scores b --weights equal
-step 20_b_raleigh              "$B" "$PY" b_raleigh.py
 step 21_b_raleigh_equal        "$B" "$PY" b_raleigh.py --weights equal
 
 # 5. The review-level export and the Google Drive folder
