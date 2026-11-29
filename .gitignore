@@ -10,6 +10,7 @@
 !/build_drive_package.py
 !/place_data.sh
 !/requirements_lab_vm.txt
+!/handover_final/
 
 # The docs (technical and for people; build_drive_package.py turns them into Word), and the scripts that build the presentation
 !/handoff/

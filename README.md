@@ -20,14 +20,15 @@ If you only want to read about the project or use the data, you don't need this 
 
 The docs for people are in `handoff/` as Markdown (`HANDOVER.md`, `LABELING.md`, `USING_THE_DATA.md`, `DATA_DICTIONARY.md`). `build_drive_package.py` turns them into the Word files in Drive.
 
-## Status
+## Status (2026-11-29)
 
-All scores are **provisional** until the hand labeling is done (Wednesday, Nov 18, 2026). Suyash runs the labeling session on his page. After it, `./run_after_labeling.sh` produces the final numbers and rebuilds the Drive folder, and the project goes to Caroline. The steps are in `handoff/LABELING.md`.
+**Final.** Human labels are in (2026-11-28) and everything was rerun on them. The hand-over is **Pipeline A only, stopping at raw store scores** (no pooling, no z-scores): `handover_final/` holds that pipeline as one short script (`pipeline_a.py`) plus `check.py`, which match this repo's outputs. They run from the deliverables folder `3_Embedding_Pipeline/` (Suyash's archive), whose layout the paths assume. Pipeline B, pooling, tracts and regressions stay in this repo as exploratory work. The scraping code is public at `github.com/suyashh77/gmaps-scraper`.
 
 ## What's here
 
 | Path | Contents |
 |---|---|
+| `handover_final/` | **The hand-over code:** Pipeline A to raw store scores in one script, plus its check |
 | `NC Pipeline/` | Pipeline A, Teresa's method at NC scale: scripts, tests, decision tests, the labeling page |
 | `NC Pipeline Improved/` | Pipeline B, the tested improvements |
 | `PIPELINE_GUIDE.md` | The full method, every decision test and every number |
