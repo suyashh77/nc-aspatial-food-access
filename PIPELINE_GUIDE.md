@@ -1,6 +1,8 @@
 # From Google reviews to food-access scores: the pipeline, end to end
 
-*Living document. Last updated 2026-11-28 (human labels in; rebuilt on a new machine). Changes are logged at the bottom.*
+*Living document. Last updated 2026-11-28 (human labels in; rebuilt on a new machine; Pipeline B v2). Changes are logged at the bottom.*
+
+*Pipeline B v2, 2026-11-28: B now reads a sentence's dimensions with a local zero-shot NLI model (B9), its good or bad with a pretrained sentiment model (B10), and weights recent reviews more. Every change, and every idea that didn't make it, was tested against A and B v1 on one yardstick: section 3b and `handoff/PIPELINE_COMPARISON.md`. B v1 numbers are kept where they explain a switch.*
 
 *Human labels, 2026-11-28: every number below that depends on labels is now computed on the human labels (6 raters on the 260-review answer key, 242 reviews with 3+ raters; topic check by one rater, Suyash Sapre, with a second-look revision, section 5.1), unless a line says otherwise. Not rerun, so still on Claude's stand-in or the provisional topic list: B1, B3 and the B2 test-run table (section 3), D3 (section 4); each would need a topic refit or files a clone doesn't have. No foot-traffic data is used anywhere: B6 and the Raleigh case study count every reachable store equally, and Teresa's method uses none.*
 
@@ -27,6 +29,7 @@ Every open decision has a test here. Each test gives the question, why it matter
 - **Pipeline B runs end to end:** sentence topics, codebook definitions, text sentiment, better pooling, 16-minute drive-time markets. Each switch is tested against A (section 3).
   - Statewide, B finds the same direction as A with larger gaps: the stores typically within reach of Blacker tracts score lower on every dimension.
   - Against the human answer key, B finds 71% of the labels people gave (A: 49%), at similar precision (0.70 vs 0.72).
+- **Pipeline B v2** (2026-11-28): NLI labels, pretrained sentiment and recency weights. Against the human answer key it labels reviews more accurately than A and B v1 (random-review F1 0.72 vs 0.58 and 0.68), matches people's shares per dimension, and reads good or bad right 96% of the time. Tract results keep their direction, but they are strongly spatially clustered, and a spatial model shrinks the race coefficients by 70–80% (section 3b).
 - **Rater agreement is good on three dimensions and weak on two** (section 6): Fleiss' kappa on the 23 five-rater reviews is 0.76 Availability, 0.58 Accessibility, 0.80 Affordability, but **0.19 Accommodation and 0.21 Acceptability**. Results on those two need a caveat.
 - **Rebuilt on a new machine, 2026-11-28.** The lab VM was wiped. The project was restored from the git bundle and the Drive data, the review embeddings were regenerated (step 4 labels agree on 100% of reviews with the old ones), and foot-traffic data is no longer used (drive-time markets count every store equally).
 - **The replication is exact at the code level (D11, 2026-11-28):** run on Teresa's own Raleigh reviews and labels, Pipeline A's stage 6 reproduces her store counts, raw means, SEs and z-scores to rounding error (1e-15), and her pooled means within Monte Carlo noise (≤ 0.005). The rest of the gap to her published numbers is inputs, not method: our newer scrape (D8: ρ 0.90–0.95), her unknown tract list (D9), and 14 Acceptability labels in her saved scores that her shared reviews file lacks.
@@ -141,6 +144,9 @@ Code: `NC Pipeline Improved/`. It reads A's outputs and never writes to them. Ea
 | **B4 Better definitions** | The first-person text files "selection and variety" under Acceptability; Availability recall is about 0.2 | New first-person text written from the raters' codebook, embedded sentence by sentence; tested on 20 half-splits of the gold set | ✅ `b4_definitions.py` | Human gold: F1 0.666 → 0.692; Availability recall 0.47 → 0.81 |
 | **B5 Better pooling** | The SE floor means 1-review stores aren't shrunk; one mean for dollar stores and supermarkets alike | Counts of low / neutral / high reviews (ordered logit), county and category levels, non-centred | ✅ `b5_pooling.py` | Predicts held-out reviews better on every dimension; halves A's error for stores with ≤ 5 reviews |
 | **B6 Local markets** | A z-score against the whole state compares a mountain town with Charlotte; exp(−miles) is an urban rule | Real drive times on OSM roads; each tract's market = stores within 16 min (32 sensitivity); every reachable store weighted equally (no foot-traffic data); person-centred local z for stores | ✅ `b6_roads.py`, `b6_drive_times.py`, `b6_local_market.py` | 489K people have no study store within 16 min; the typical reachable store is worse in Blacker tracts, the best one is better |
+| **B9 NLI labels** (2026-11-28) | Topics decide a sentence's dimension; vague topics need a human check | A local zero-shot NLI model judges each sentence against one codebook hypothesis per dimension | ✅ `b9_nli_sentences.py` | Human gold F1 (random reviews) 0.684 → 0.724; shares match people's |
+| **B10 Pretrained sentiment** (2026-11-28) | B7's reader, trained on stars, gets 87% of polarity right | RoBERTa sentiment per sentence | ✅ `b10_sentiment_sentences.py` | Polarity 0.87 → 0.96; 2–4★ reviews 0.72 → 0.92 |
+| **Recency weights** (2026-11-28) | A decade of reviews counts equally | Weight halves every 3 years (Accessibility exempt) | ✅ `b_pipeline.py` (`b_config.py`) | Predicts current experience 8–12% better |
 | **B7 Text sentiment** | "Good selection but prices are high" (3★) scores 0 for both | A sentiment reader trained on the review vectors, applied to each sentence; a dimension takes the mean of its own sentences | ✅ `b7_text_sentiment.py` | Gets human-gold polarity right 87% of the time (stars: 68%) |
 
 ### B1 result: removing the mood direction
@@ -310,60 +316,63 @@ All p < 0.001. R² 0.01–0.07.
 - Store scores from text and from stars rank stores alike (ρ 0.82–0.94).
 - **Verdict:** adopt in Pipeline B. Stage 6's star signal stays in A.
 
-### Pipeline B end to end (`b_pipeline.py`, then `b6_local_market.py --scores b`)
+### Pipeline B end to end (`b_pipeline.py`, then `b6_local_market.py --scores b --weights equal`)
 
-All adopted switches on:
-- B2 sentence topics;
-- B4 definitions (sentence by sentence, τ 0.15, δ 0.10);
-- the human sentence-topic check (17 of 83 topics invalid; the automatic generic filter, 4 topics, before 2026-11-28);
-- B7 text sentiment;
+**B v2 (default since 2026-11-28; switches in `b_config.py`).** Every change was tested against A and B v1 on one yardstick (section 3b, and `handoff/PIPELINE_COMPARISON.md`):
+- B2 sentences (the split; their topics are no longer used for labels);
+- **B9**: which dimension(s) a sentence is about, from a local zero-shot NLI model, one codebook hypothesis per dimension, thresholds tuned on the human gold;
+- **B10**: good or bad, from a pretrained sentiment model per sentence (replaces B7);
+- **recency weights**: a review's weight halves every 3 years, Accessibility exempt;
 - B5 pooling with county and category levels;
-- B6 16-minute markets.
+- B6 16-minute markets, every reachable store weighted equally.
 
-A star-signal variant ("B-stars") isolates B7.
+B v1 (B2 sentence topics + B4 definitions + human sentence-topic check + B7) is reproduced with `B_LABELS=topics B_SENTIMENT=b7 B_RECENCY_HALF_LIFE=0`. A star-signal variant ("B-stars") isolates the text signal.
 
-**Coverage.** 768,528 reviews (79%) count toward at least one dimension, against 76% in A. (Provisional: 90% and 69%. B lost coverage because people marked 17 sentence topics invalid where the filter had 4; A gained because the second look kept six brand-and-place topics.)
+**Coverage.** 838,668 reviews (86%) count toward at least one dimension, against 76% in A (B v1: 79%).
 
-| Share of reviews counting toward | A | B |
-|---|---|---|
-| Availability | 12% | 38% |
-| Accessibility | 4% | 10% |
-| Accommodation | 5% | 26% |
-| Affordability | 19% | 23% |
-| Acceptability | 64% | 53% |
+| Share of reviews counting toward | A | B v1 | **B v2** | People (random gold reviews) |
+|---|---|---|---|---|
+| Availability | 12% | 38% | **34%** | 33% |
+| Accessibility | 4% | 10% | **6%** | 5% |
+| Accommodation | 5% | 26% | **30%** | 20% |
+| Affordability | 19% | 23% | **19%** | 24% |
+| Acceptability | 64% | 53% | **67%** | 66% |
 
-The Availability share was the number to watch: the B4 definitions send product topics ("great produce section") there. The human gold set backs it: people marked Availability on 45% of gold reviews, and B's Availability precision is 0.73 (recall 0.71); A finds 21% of those labels (section 6).
+B v2's shares match what people marked, except Accommodation (over by 10 points). B v1 over-counted Accessibility (vague "location" sentences; precision 0.05 on random gold reviews, B v2: 0.36) and under-counted Acceptability.
 
 **Store rankings against A (ρ):**
 
 | | Availability | Accessibility | Accommodation | Affordability | Acceptability |
 |---|---|---|---|---|---|
-| B vs A | 0.57 | 0.45 | 0.36 | 0.57 | 0.86 |
-| B-stars vs A | 0.64 | 0.53 | 0.43 | 0.70 | 0.91 |
-| B vs B-stars | 0.92 | 0.84 | 0.93 | 0.86 | 0.94 |
+| B v2 vs A | 0.55 | 0.22 | 0.23 | 0.43 | 0.85 |
+| B v2-stars vs A | 0.63 | 0.47 | 0.26 | 0.64 | 0.91 |
+| B v2 vs B v2-stars | 0.87 | 0.31 | 0.83 | 0.77 | 0.92 |
+| B v2 vs B v1 | 0.86 | 0.20 | 0.79 | 0.65 | 0.93 |
 
-- B and A agree on Acceptability and differ a lot on the four smaller dimensions (provisional: 0.57, 0.45, 0.43, 0.58, 0.85).
-- Most of the difference comes from *which reviews count* (sentences, definitions) and from pooling, not from text sentiment (B vs B-stars ≥ 0.84).
-- Convergence: store scores r-hat ≤ 1.011, no divergences. The hyperparameter r-hats are ≤ 1.13, and the worst is Accommodation's (text signal).
+- B and A agree on Acceptability and differ on the four smaller dimensions (B v1 vs A: 0.57, 0.45, 0.36, 0.57, 0.86).
+- Accessibility changes the most: B v2 counts far fewer reviews toward it, the real ones, so its store scores are thinner (split-half reliability 0.58, B v1 0.75) and rank differently.
+- The five dimensions are more distinct: mean correlation between a store's pooled dimension scores 0.53 (B v1: 0.76).
+- Convergence: store scores r-hat ≤ 1.011, no divergences; hyperparameters ≤ 1.11.
 
 **Statewide tract regression** (B scores; B6 16-minute markets, every reachable store weighted equally; same model as stage 7). % Black coefficient:
 
-| Outcome | A (stage 7) | B: typical store within 16 min | B: best store within 16 min |
-|---|---|---|---|
-| Availability | −0.35 | −0.81 | +0.85 |
-| Accessibility | −0.55 | **−1.96** | +1.21 |
-| Accommodation | −0.33 | −1.45 | +1.56 |
-| Affordability | −0.27 | **−1.80** | +1.75 |
-| Acceptability | −0.67 | −1.82 | +0.95 |
-| Drive minutes to the nearest store | −1.03 (miles) | −1.33 | |
+| Outcome | A (stage 7) | B v1: typical store within 16 min | **B v2: typical store within 16 min** | B v2: best store within 16 min |
+|---|---|---|---|---|
+| Availability | −0.35 | −0.81 | **−0.72** | +1.03 |
+| Accessibility | −0.55 | −1.96 | **−2.20** | +1.09 |
+| Accommodation | −0.33 | −1.45 | **−1.44** | +1.83 |
+| Affordability | −0.27 | −1.80 | **−1.41** | +0.96 |
+| Acceptability | −0.67 | −1.82 | **−1.88** | +1.20 |
+| Drive minutes to the nearest store | −1.03 (miles) | −1.33 | −1.33 | |
 
-All p < 0.001. (Provisional, equal weights: −0.68, −1.77, −1.39, −1.97, −1.64.)
+All p < 0.001 in this model.
 
-- **Pipeline B finds the same direction as A and larger gaps.** Statewide, tracts with a higher Black share are closer to a store, but the stores typically reachable in 16 minutes score lower on every dimension.
-- The biggest changes from A are **Accessibility** and **Affordability**: from −0.55 to −1.96 and from −0.27 to −1.80, once pooling stops rewarding one-review stores and sentences are scored by their own text.
-- The human labels moved B's gaps by at most 0.2: larger on Availability, Accessibility and Acceptability, smaller on Affordability.
+- **Pipeline B finds the same direction as A and larger gaps,** in both versions. Statewide, tracts with a higher Black share are closer to a store, but the stores typically reachable in 16 minutes score lower on every dimension.
+- **Two caveats** (section 3b):
+  - **Spatial clustering:** the residuals are strongly clustered (Moran's I 0.38–0.52), and a spatial-error model shrinks these coefficients by 70–80% (B v2: −0.18 n.s., −0.70, −0.37, −0.28, −0.51).
+  - **Store-score uncertainty** widens the intervals by about 1.4×.
 - The best reachable store is *better* in those tracts. More stores means a higher maximum.
-- R² stays small (0.02–0.19). Race and income explain little of the variation in what's reachable.
+- R² stays small (0.02–0.16).
 
 ### Raleigh case study (`b_raleigh.py`, for Caroline's presentation)
 
@@ -373,39 +382,70 @@ All p < 0.001. (Provisional, equal weights: −0.68, −1.77, −1.39, −1.97, 
 |---|---|---|---|---|---|
 | **A frozen** (her model on our scrape) | **0.90** | **0.95** | **0.93** | **0.91** | **0.95** |
 | A NC refit | 0.16 | 0.39 | 0.63 | 0.55 | 0.94 |
-| B | 0.24 | 0.11 | 0.11 | 0.42 | 0.86 |
+| B v2 | 0.15 | 0.20 | 0.18 | 0.49 | 0.80 |
+| B v1 | 0.24 | 0.11 | 0.11 | 0.42 | 0.86 |
 
 The human labels raise A's Accommodation agreement (0.43 → 0.63); the rest move by 0.04 or less. The frozen arm doesn't use our labels.
 
-**Tracts** (Wake; % Black coefficient; B uses 16-minute markets with every store weighted equally):
+**Tracts** (Wake; % Black coefficient; B v2 uses 16-minute markets with every store weighted equally):
 
-| | Teresa (Table 5.3) | A, within 1 mi of her stores (63 tracts) | B, same tracts | A, all Wake (230) | B, all Wake |
+| | Teresa (Table 5.3) | A, within 1 mi of her stores (63 tracts) | B v2, same tracts | A, all Wake (230) | B v2, all Wake |
 |---|---|---|---|---|---|
-| Availability | −0.48 | −0.19 | −0.20 | −0.38* | +0.04 |
-| Accessibility | −0.24 | +0.01 | −0.23 | −0.29 | −0.15 |
-| Accommodation | −0.15 | −0.50 | +0.15 | −0.20 | +0.15 |
-| Affordability | **+1.64** | −0.66* | +0.38 | −0.45* | +1.06* |
-| Acceptability | −0.12 | −0.51 | +0.08 | −0.65* | +0.15 |
+| Availability | −0.48 | −0.19 | −0.24 | −0.38* | −0.24 |
+| Accessibility | −0.24 | +0.01 | −0.05 | −0.29 | +0.33 |
+| Accommodation | −0.15 | −0.50 | −0.05 | −0.20 | −0.01 |
+| Affordability | **+1.64** | −0.66* | −0.22 | −0.45* | +0.38* |
+| Acceptability | −0.12 | −0.51 | +0.15 | −0.65* | −0.00 |
 
-\* p < 0.05. B's all-Wake Affordability (+1.06, p < 0.01) is its only significant Wake coefficient at 16 minutes; it was −0.05 (n.s.) in the foot-traffic-weighted version, so it depends on the market weights.
+\* p < 0.05. B v2's all-Wake Affordability (+0.38) is its only significant Wake coefficient at 16 minutes (B v1: +1.06; with foot-traffic weights, −0.05). It is not robust.
 
 **What this means for a Raleigh talk:**
 - **Use the frozen arm to compare with Teresa.** It reproduces her store rankings (ρ 0.90–0.95, D8). The NC refit and Pipeline B measure the four smaller dimensions differently, so they don't line up with her stores. They agree with her only on Acceptability.
-- **Her Affordability result (+1.64) depends on her 49 stores.** It reproduces almost exactly from her own store scores (D9). With every Wake store in the data, it reverses in A (−0.45). In B it is positive with equal market weights (+1.06) but vanished with foot-traffic weights (−0.05), so B can't settle it.
+- **Her Affordability result (+1.64) depends on her 49 stores.** It reproduces almost exactly from her own store scores (D9). With every Wake store in the data, it reverses in A (−0.45). In B it is small and unstable (B v2 +0.38 at 16 minutes, −0.14 n.s. at 8; B v1 +1.06; −0.05 with foot-traffic weights), so B can't settle it.
 - **16-minute markets don't separate Raleigh tracts.** The median Wake tract reaches 105 stores within 16 minutes, so neighbouring tracts share nearly the same market. **With 8-minute markets** (median 21 stores; 213 of 230 tracts have one), the gaps appear (human labels, every store weighted equally, 211 tracts):
 
-  | % Black coefficient, all Wake, 8-minute markets | A scores | B scores |
-  |---|---|---|
-  | Availability | **−2.09*** | **−2.71*** |
-  | Accessibility | −1.10 | **−1.97*** |
-  | Accommodation | −0.64 | **−1.82*** |
-  | Affordability | −1.18* | −0.10 |
-  | Acceptability | **−2.62*** | **−2.20*** |
+  | % Black coefficient, all Wake, 8-minute markets | A scores | B v2 scores | B v1 scores |
+  |---|---|---|---|
+  | Availability | **−2.09*** | **−3.05*** | −2.71* |
+  | Accessibility | −1.10 | +0.73 | −1.97* |
+  | Accommodation | −0.64 | **−1.74*** | −1.82* |
+  | Affordability | −1.18* | −0.14 | −0.10 |
+  | Acceptability | **−2.62*** | **−2.51*** | −2.20* |
 
-  \* p < 0.05; bold: p < 0.01. Provisional, equal weights: A −1.92, −2.63, −1.24, −1.99, −4.15; B −3.21, −2.59, −1.98, −0.07, −2.34. The foot-traffic-weighted version (provisional: A −2.00, −0.68, −1.36, −1.79, −1.44; B −2.03, −0.94, −1.63, −0.59, −1.30) can't be rerun.
+  \* p < 0.05; bold: p < 0.01. Provisional, equal weights: A −1.92, −2.63, −1.24, −1.99, −4.15; B −3.21, −2.59, −1.98, −0.07, −2.34.
 
-  In plain terms: in Wake, a tract whose population is 10 points more Black has typical stores within an 8-minute drive that score about 0.2–0.3 SD lower on Availability and Acceptability, in both pipelines. Accessibility and Accommodation are lower in B (about 0.2 SD) but no longer significant in A once the human topic check is in. Affordability depends on the pipeline. **For Raleigh, 8-minute markets are the version to present.**
-- Top stores agree across methods where it matters: Lidl leads Affordability; Harris Teeter and Publix lead Acceptability and Accommodation.
+  In plain terms: in Wake, a tract whose population is 10 points more Black has typical stores within an 8-minute drive that score about 0.2–0.3 SD lower on Availability and Acceptability, in both pipelines, and lower on Accommodation in B. B v1's Accessibility gap came from vague "location" sentences and disappears with B v2's stricter labels. Affordability depends on the pipeline. The spatial caveat in section 3b applies here too. **For Raleigh, 8-minute markets are the version to present.**
+- Top stores agree across methods where it matters: Lidl leads Affordability; Harris Teeter and Publix lead Acceptability and Accommodation (B v2 too).
+
+### 3b. B8: every change tested on one yardstick (2026-11-28)
+
+Full write-up: `handoff/PIPELINE_COMPARISON.md`. Code: `b8_harness.py` (yardsticks), `b8_compare.py` (variants), `b8_ablation.py` (the real Pipeline B per switch combination). Results: `out/b8/`.
+
+**Yardsticks:**
+- micro-F1 against the human answer key: all 242 consensus reviews, including the 20 with no access content, and separately the 145 random ones, since the rest were chosen by keyword. Fitted variants are scored by 5-fold CV; paired bootstrap for differences;
+- calibration: shares against what people marked;
+- polarity;
+- split-half reliability;
+- distinctness of the five dimensions;
+- effect on store ranks and tract coefficients.
+
+| | F1, random gold reviews | Paired difference | Adopted |
+|---|---|---|---|
+| A | 0.582 | | (baseline) |
+| B v1 (B2 + B4) | 0.684 | +0.103 vs A (CI 0.036–0.168) | replaced |
+| **B9 NLI** | **0.724** | +0.040 vs B v1 (−0.013–0.092); all 242: +0.049 (0.010–0.086) | **yes** |
+| Classifier trained on the gold | 0.700 | ties B9 on all reviews | no: over-counts Availability (51% vs 33%) |
+| Per-dimension thresholds on sentence topics | 0.658 | −0.026 vs B v1 | no |
+| Sentence vs definitions, no topics (MiniLM; MPNet, BGE, GTE no better) | 0.580–0.620 | | no |
+| Topic 0 split / B1 topics, automatic validity | 0.603 / 0.593 | | no |
+
+- **Good or bad, polarity correct (377 pairs / 2–4★ reviews):** stars 0.68 / 0.00; B7 0.87 / 0.72; **B10 (pretrained RoBERTa) 0.96 / 0.92**.
+- **Recency:** predicting each store's last-year reviews from older ones, a 3-year half-life cuts error by 8–12% on four dimensions; Accessibility doesn't improve (exempt).
+- **Automatic topic validity** (trained on the 166 human topic decisions) agrees on 90% of topics but catches only 55% of the invalid ones. Refits without a human check aren't trustworthy, so B9 avoids topics altogether.
+- **Spatial dependence:** tract residuals Moran's I 0.38–0.52 (p 0.005). A spatial-error model shrinks the % Black coefficients 70–80%; four of five stay significant. Report it next to the WLS.
+- **Gravity weights** (exp(−minutes/τ)) agree with the 16-minute mean (r 0.74–0.88), with slightly larger gaps. **Quality-weighted E2SFCA** measures supply per resident, a different construct (r ≈ 0.35).
+- **Store-score uncertainty** propagated into the tract regression adds about one standard error of spread (intervals about 1.4× wider).
+- **Sixth dimension:** none of the 29 rater write-ins mention checkout; prepared food (deli, subs, hot bar, bakery: 12) is the stronger candidate.
 
 ---
 
@@ -541,6 +581,11 @@ Shared setup:
   - **Pooled means agree within Monte Carlo noise** (she sampled with PyMC's default NUTS, we with nutpie; same model, priors and seed). Her own 95% intervals are 0.16–0.55 wide.
   - **Her z-scores use the population SD** (ddof=0): both her `_z` (z of raw means, as D8 found) and her `_pooled_z` match exactly with ddof=0 and are off by 2–4% with ddof=1, although her notebook cell 38 calls pandas' `.std()` (ddof=1). Stage 6 now uses ddof=0, so A's z-scores match her outputs. (Statewide this changes z by 0.01%; for 49 stores by 1%.)
 - **Verdict.** **Pipeline A replicates Teresa's method exactly at the code level.** Differences from her published numbers come from inputs: our newer scrape (D8), her unknown tract list (D9) and the 14 labels above. To close them, ask Teresa for her tract list and the reviews file behind `store_scores.csv`.
+
+### D12. How much does A's one change to Teresa's cleaning matter? (added 2026-11-28)
+- **Test.** `decisions/d12_stopwords.py`: re-clean every review with only her 41 stopwords (dropping the 14 NC chain names A adds), re-embed the 21,338 reviews (2.2%) whose text changes, send them through stage 4's assignment (no refit), compare.
+- **Results.** 6,202 reviews change topic and 3,766 (0.39% of all) change dimension labels. Store raw means: rank agreement ≥ 0.999 on every dimension, largest change 0.08.
+- **Verdict.** Negligible. A's deviations from Teresa are now all measured: D12 (stopwords), D3 (min cluster size, forced), D11 (stage 6, exact), D1 (stage 4, exact), D9 (stage 7, inputs unknown).
 
 ### D10. Where do the definitions sit in the space the topics were clustered in?
 - **Why it matters.** Stage 4 matches topics to definitions in the 384-D embedding space, but HDBSCAN found the topics in the 5-D UMAP space. If a definition lands outside "its" topics there, the matching is fragile.
@@ -801,3 +846,9 @@ underlying traits there are. Here a store plays the person and a topic group pla
   - D3 skipped: it needs `data/step3_grid/` (topic-grid fits, not in the Drive package; only a refit rebuilds them). Its result is kept from the provisional run.
   - Fixed a bug in `run_after_labeling.sh`: step 3 (`step6_store_scores.py --arm frozen`) had no `--tag frozen`, so it overwrote the NC arm's `step6_store_scores.csv` and `step6_meta.json` with frozen-arm results (and the Drive build then reported the labels as provisional). The 2026-11-15 sandbox test would have had the same problem. The VM's earlier outputs were not affected.
   - Human labels imported (pulled 2026-11-28): gold set from 6 raters (242 reviews with 3+ raters), topic checks by one rater with a second-look revision (section 5.1). Everything from stage 6 on rerun with `run_after_labeling.sh --json`. All label-dependent numbers in this guide replaced and marked; rater agreement and accuracy against the human key added (section 6); the cost of keeping Topic 0 invalid added to D10.
+- **2026-11-28 (Pipeline B v2 and the B8 comparison)**:
+  - B8 harness (`b8_harness.py`, `b8_compare.py`, `b8_ablation.py`): every variant scored on one yardstick against the human answer key (all 242 consensus reviews and the random 145; CV for fitted variants; paired bootstrap), plus calibration, polarity, reliability, distinctness and effect on results.
+  - New switches adopted: B9 zero-shot NLI labels (`b9_nli_sentences.py`, local DeBERTa-v3-base; thresholds refit on the human gold by `b8_compare.py nli`), B10 pretrained sentiment (`b10_sentiment_sentences.py`, RoBERTa), recency weights (3-year half-life, Accessibility exempt). Switches in `b_config.py`; B v1 reproducible.
+  - Tested and not adopted: per-dimension thresholds, topic-free definition matching (MiniLM, MPNet, BGE, GTE), a classifier trained on the gold, stacking, NLI gated by the sentence-topic check, larger NLI, Topic 0 split, B1 topics with automatic validity, an automatic topic-validity judge, E2SFCA, gravity (kept as a robustness check), checkout as a sixth dimension.
+  - New analyses: spatial dependence of the tract regressions (spatial-error model), store-score uncertainty propagated to tracts, D12 (A's stopword change, negligible).
+  - `b2_embed_sentences.py` rebuilds the sentence embeddings the Drive package leaves out (checked against the saved B2 centroids, max difference 1e-7). `run_after_labeling.sh` refits the NLI thresholds after B4.

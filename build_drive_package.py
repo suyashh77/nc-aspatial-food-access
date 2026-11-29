@@ -39,7 +39,7 @@ TMP, PREV = ROOT / "google_drive_upload.tmp", ROOT / "google_drive_upload.prev"
 ZIPS = ROOT / "drive_zips"
 DOCS, DECK, LAB, DATA, RES, CODE = "docs", "presentation", "labeling", "data", "results", "code"
 MD = f"{DOCS}/markdown"
-PEOPLE_DOCS = ("HANDOVER", "LABELING", "USING_THE_DATA", "DATA_DICTIONARY")
+PEOPLE_DOCS = ("HANDOVER", "LABELING", "USING_THE_DATA", "DATA_DICTIONARY", "PIPELINE_COMPARISON")
 sys.path.insert(0, str(HANDOFF))
 
 # The result and working files that are not in git: folders (or single files) to take, and what to leave out of them

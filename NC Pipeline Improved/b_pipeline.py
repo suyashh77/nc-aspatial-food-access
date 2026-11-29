@@ -15,6 +15,7 @@
 
 Outputs: out/b_store_scores.csv ({dim}_b_mean, _lo95, _hi95, _z, _n; {dim}_bstars_mean), out/b_pipeline.json
 """
+import os
 import time
 
 import pymc as pm
@@ -34,13 +35,25 @@ rd["store_id"] = rv.store_id.to_numpy()[rd.row]
 rd["stars"] = rv.rating.to_numpy()[rd.row]
 rd = rd.dropna(subset=["stars"])
 rd["star_signal"] = rd.stars.map({1: -1, 2: 0, 3: 0, 4: 0, 5: 1})
+# recency weights (b_config): a review's weight halves every B_RECENCY_HALF_LIFE years; Accessibility exempt
+import b_config as BC
+age = pd.read_parquet(C.DATA / "step1_reviews.parquet", columns=["date_relative"]).date_relative.fillna("").str.replace("Edited ", "", regex=False)
+num = age.str.extract(r"^(a|an|\d+)\s+(day|week|month|year)")
+age_y = (num[0].replace({"a": "1", "an": "1"}).astype(float) * num[1].map({"day": 1 / 365, "week": 7 / 365, "month": 1 / 12, "year": 1.0})).to_numpy()
+hl = BC.B_RECENCY_HALF_LIFE
+w = np.ones(len(rd)) if not hl else np.nan_to_num(0.5 ** (age_y[rd.row.to_numpy()] / hl), nan=1.0)
+rd["w"] = np.where(rd.dim.isin(BC.B_RECENCY_EXEMPT), 1.0, w)
+rd["wt"] = rd.w * rd.text
 R["review_dim_pairs"] = int(len(rd))
 R["reviews_with_a_dim"] = int(rd.row.nunique())
 R["share_reviews_by_dim"] = (rd.groupby("dim").row.nunique() / len(rv)).round(3).to_dict()
 
-s = rd.groupby(["store_id", "dim"]).agg(n_reviews=("row", "size"), text_mean=("text", "mean"), text_var=("text", "var"),
+s = rd.groupby(["store_id", "dim"]).agg(n_reviews=("row", "size"), text_var=("text", "var"), w_sum=("w", "sum"), wt_sum=("wt", "sum"),
+                                         w2_sum=("w", lambda x: (x ** 2).sum()),
                                          n_low=("star_signal", lambda x: (x == -1).sum()), n_neutral=("star_signal", lambda x: (x == 0).sum()),
                                          n_high=("star_signal", lambda x: (x == 1).sum())).reset_index()
+s["text_mean"] = s.wt_sum / s.w_sum                       # recency-weighted mean (plain mean when the weights are off)
+s["n_eff"] = s.w_sum ** 2 / s.w2_sum                      # effective sample size behind it
 st = stores_table().set_index("store_id")
 county = st.county.fillna("UNKNOWN")
 cat = st.category.fillna("other")
@@ -57,7 +70,7 @@ def fit_text(df):
         zc, zk = pm.ZeroSumNormal("z_county", sigma=1.0, shape=len(cl)), pm.ZeroSumNormal("z_category", sigma=1.0, shape=len(kl))  # sum to zero: mu is the level
         eta = pm.Normal("eta", 0, 1, shape=len(df))
         theta = pm.Deterministic("theta", mu + sd_c * zc[ci] + sd_k * zk[ki] + tau_ * eta)
-        pm.Normal("obs", mu=theta, sigma=sw / np.sqrt(df.n_reviews.to_numpy(float)), observed=df.text_mean.to_numpy(float))
+        pm.Normal("obs", mu=theta, sigma=sw / np.sqrt(df.n_eff.to_numpy(float)), observed=df.text_mean.to_numpy(float))
         idata = pm.sample(**B5.DRAWS)
     return idata.posterior["theta"].stack(s=("chain", "draw")).values, idata, sw
 
@@ -75,15 +88,17 @@ for d in DIMS:
     wide[f"{d}_b_hi95"] = pd.Series(np.quantile(th, .975, 1), index=df.index)
     wide[f"{d}_b_z"] = (wide[f"{d}_b_mean"] - wide[f"{d}_b_mean"].mean()) / wide[f"{d}_b_mean"].std()
     R["diagnostics"][f"text_{d}"] = {**B5.diag(idata), "sigma_w": round(sw, 3)}
-    th2, idata2 = B5.fit_B5(df, county, cat)
-    wide[f"{d}_bstars_mean"] = pd.Series(th2.mean(1), index=df.index)
-    R["diagnostics"][f"stars_{d}"] = B5.diag(idata2)
+    if os.environ.get("B_SKIP_STARS") == "1":     # ablation runs: skip the star-signal diagnostic fit
+        wide[f"{d}_bstars_mean"] = np.nan
+    else:
+        th2, idata2 = B5.fit_B5(df, county, cat)
+        wide[f"{d}_bstars_mean"] = pd.Series(th2.mean(1), index=df.index)
+        R["diagnostics"][f"stars_{d}"] = B5.diag(idata2)
     Am = a6[f"{d}_pooled_mean_signal"]
-    j = pd.concat([wide[f"{d}_b_mean"], wide[f"{d}_bstars_mean"], Am], axis=1, keys=["b", "bs", "a"]).dropna()
-    R["vs_A"][d] = {"stores_B": int(df.shape[0]), "stores_A": int(Am.notna().sum()), "stores_both": int(len(j)),
-                    "spearman_B_vs_A": round(float(j.b.corr(j.a, method="spearman")), 3),
-                    "spearman_Bstars_vs_A": round(float(j.bs.corr(j.a, method="spearman")), 3),
-                    "spearman_B_vs_Bstars": round(float(j.b.corr(j.bs, method="spearman")), 3)}
+    j = pd.concat([wide[f"{d}_b_mean"], wide[f"{d}_bstars_mean"], Am], axis=1, keys=["b", "bs", "a"])
+    rho = lambda x, y: round(float(j[[x, y]].dropna()[x].corr(j[[x, y]].dropna()[y], method="spearman")), 3) if j[[x, y]].dropna().shape[0] > 5 else None
+    R["vs_A"][d] = {"stores_B": int(df.shape[0]), "stores_A": int(Am.notna().sum()), "stores_both": int(j[["b", "a"]].dropna().shape[0]),
+                    "spearman_B_vs_A": rho("b", "a"), "spearman_Bstars_vs_A": rho("bs", "a"), "spearman_B_vs_Bstars": rho("b", "bs")}
     print(d, R["diagnostics"][f"text_{d}"], R["vs_A"][d], flush=True)
 wide.reset_index().to_csv(OUT / "b_store_scores.csv", index=False)
 R["seconds"] = round(time.time() - t0)

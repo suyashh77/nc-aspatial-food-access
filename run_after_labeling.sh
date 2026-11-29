@@ -73,6 +73,13 @@ step 12b_d11_teresa_inputs     "$A" "$PY" decisions/d11_teresa_inputs.py
 
 # 4. Pipeline B: definitions re-tuned on the human gold set, then scores, drive-time markets, Raleigh
 step 13_b4_definitions         "$B" "$PY" b4_definitions.py
+# Pipeline B v2 (b_config.py) reads per-sentence NLI and sentiment scores. They don't depend on the labels, so they are
+# computed once (b2_embed_sentences.py, b9_nli_sentences.py ~25 min, b10_sentiment_sentences.py ~2 min, on GPUs);
+# the NLI thresholds are tuned on the human gold, so they are refit here.
+for f in b2_sentence_embeddings.npy b9_nli_sentence_scores.npy b10_sentence_sentiment.npy; do
+  [[ -f "$B/out/$f" ]] || { echo "Missing NC Pipeline Improved/out/$f: run b2_embed_sentences.py, b9_nli_sentences.py and b10_sentiment_sentences.py first."; exit 1; }
+done
+step 13b_b9_nli_thresholds     "$B" "$PY" b8_compare.py nli
 if [[ $WITH_B5 == 1 ]]; then step 14_b5_pooling "$B" "$PY" b5_pooling.py; fi
 step 15_b_pipeline             "$B" "$PY" b_pipeline.py
 # Drive-time markets count every reachable store the same (no foot-traffic data; Teresa's method uses none)
