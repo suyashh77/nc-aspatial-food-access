@@ -44,4 +44,4 @@ cp -f "$SRC/database/step1_reviews.parquet" "$ROOT/NC Pipeline/data/"; echo "  N
 export_file="$(ls "$SRC"/review_level/NC_reviews_with_dimensions*.parquet | head -1)"
 cp -f "$export_file" "$ROOT/NC Pipeline/data/exports/NC_reviews_with_dimensions.parquet"
 echo "  NC Pipeline/data/exports/NC_reviews_with_dimensions.parquet"
-echo "Done. Next: read handoff/FOR_CLAUDE.md (code) or handoff/HANDOVER.md, LABELING.md, USING_THE_DATA.md (people)."
+echo "Done. Next: read README.md and PIPELINE_GUIDE.md."

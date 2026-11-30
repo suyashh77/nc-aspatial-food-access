@@ -1,5 +1,7 @@
 # From Google reviews to food-access scores: the pipeline, end to end
 
+*2026-11-29: the `handoff/` docs mentioned in older entries below were removed; their content is in the project folder's Word reports. `handover_final/` is now `pipeline_a_slim/`, and `requirements_lab_vm.txt` is `requirements.txt`.*
+
 *Living document. Last updated 2026-11-28 (human labels in; rebuilt on a new machine; Pipeline B v2). Changes are logged at the bottom.*
 
 *Pipeline B v2, 2026-11-28: B now reads a sentence's dimensions with a local zero-shot NLI model (B9), its good or bad with a pretrained sentiment model (B10), and weights recent reviews more. Every change, and every idea that didn't make it, was tested against A and B v1 on one yardstick: section 3b and `handoff/PIPELINE_COMPARISON.md`. B v1 numbers are kept where they explain a switch.*

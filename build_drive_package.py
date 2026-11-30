@@ -351,7 +351,7 @@ def code_zip(path: Path) -> None:
         for f in ("run_after_labeling.sh", "build_drive_package.py", "place_data.sh", "PIPELINE_GUIDE.md", "CLAUDE.md", "README.md"):
             z.write(ROOT / f, f)
         z.write(HANDOFF / "FOR_CLAUDE.md", "handoff/FOR_CLAUDE.md")
-        z.write(ROOT / "requirements_lab_vm.txt", "requirements_lab_vm.txt")
+        z.write(ROOT / "requirements.txt", "requirements.txt")
 
 
 def archive_databases() -> None:

@@ -7,7 +7,7 @@
 #   add --with-b5 to also re-run the B5 pooling test (adds about 1 hour)
 #
 # Each step's output goes to logs/after_labeling_<time>/<step>.log. The script stops at the first failure.
-# Details: handoff/FOR_CLAUDE.md (section "After labeling") and PIPELINE_GUIDE.md.
+# Details: PIPELINE_GUIDE.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -45,7 +45,7 @@ case "$MODE" in
 esac
 if [[ ! -f "$A/data/step5_manual_scores.csv" ]]; then
   echo "No data/step5_manual_scores.csv: the topic check isn't imported, so stage 6 would still use the provisional list."
-  echo "Import the topic check first (see handoff/LABELING.md)."; exit 1
+  echo "Import the topic check first (see PIPELINE_GUIDE.md)."; exit 1
 fi
 
 # 2. Pipeline A: store scores (both arms, statewide and Raleigh), then tract scores

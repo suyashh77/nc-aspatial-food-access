@@ -1,5 +1,11 @@
 # CLAUDE.md
 
-Read `handoff/FOR_CLAUDE.md` before doing anything in this folder. It has the layout, the rules (read-only databases, licensed data stays on the server, Pipeline A stays Teresa's method), how to import the hand labels, and what to rerun after. When the user says the labeling is done, follow its "After labeling" section from start to finish.
+Read `README.md` for the layout and `PIPELINE_GUIDE.md` for the method. If this repo sits inside the project folder, also read `../../CLAUDE.md`.
 
-The method and every number: `PIPELINE_GUIDE.md`. Keep it updated, with a changelog line, after any pipeline change.
+Rules:
+1. Open the review databases read-only (`?mode=ro`). A data change means a new freeze and a new checksum.
+2. Never refit the step 2/3 topic model: it renumbers topics and voids the human topic check.
+3. Pipeline A stays Teresa's method. Improvements go in Pipeline B, one switch each, tested against A. B never writes into `NC Pipeline/`.
+4. Licensed data (Advan, SafeGraph/Dewey) never goes to git, Drive, email or outside services.
+5. After any pipeline change, update `PIPELINE_GUIDE.md` with a changelog line and keep the tests green.
+6. Ask the owner before pushing.
