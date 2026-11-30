@@ -16,4 +16,4 @@ Outputs, databases and embeddings are not in git (the `.gitignore` is an allowli
 
 Tests: `cd "NC Pipeline" && python -m pytest -q tests`.
 
-The scraper and store-universe code is at `github.com/suyashh77/gmaps-scraper`. Private research data: don't share outside the research group.
+The scraper and store-universe code is at `github.com/suyashh77/gmaps-scraper`. This repo holds code only: no reviews, results or licensed data.

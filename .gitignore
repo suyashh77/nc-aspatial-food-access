@@ -1,6 +1,5 @@
-# This repo holds the code only. Datasets, results, documents and the presentation live in the Google Drive folder
-# (built by build_drive_package.py); place_data.sh copies them into a clone.
-# Allowlist: nothing is tracked unless listed below. Licensed data (Advan, SafeGraph) is never committed.
+# Code only. Data, results, documents and licensed data (Advan, SafeGraph/Dewey) are never committed.
+# Allowlist: nothing is tracked unless listed below.
 /*
 !/.gitignore
 !/README.md
@@ -9,28 +8,10 @@
 !/run_after_labeling.sh
 !/build_drive_package.py
 !/place_data.sh
-!/requirements_lab_vm.txt
-!/handover_final/
+!/requirements.txt
+!/pipeline_a_slim/
 
-# The docs (technical and for people; build_drive_package.py turns them into Word), and the scripts that build the presentation
-!/handoff/
-/handoff/*
-!/handoff/FOR_CLAUDE.md
-!/handoff/README.md
-!/handoff/HANDOVER.md
-!/handoff/LABELING.md
-!/handoff/USING_THE_DATA.md
-!/handoff/DATA_DICTIONARY.md
-!/handoff/PIPELINE_COMPARISON.md
-!/handoff/FILE_MANIFEST.md
-!/handoff/md2docx.py
-!/handoff/presentation/
-/handoff/presentation/*
-!/handoff/presentation/build_deck.py
-!/handoff/presentation/make_maps.py
-!/handoff/presentation/deck_style.css
-
-# Pipeline A: scripts, decision tests, labeling page, tests. Of data/, only the hand-made draft topic list.
+# Pipeline A: scripts, decision tests, labeling pages, tests. Of data/, only the hand-made draft topic list.
 !/NC Pipeline/
 /NC Pipeline/*
 !/NC Pipeline/*.py
@@ -43,6 +24,8 @@
 !/NC Pipeline/data/
 /NC Pipeline/data/*
 !/NC Pipeline/data/parents_draft.csv
+# labeling-page data holds review text; rebuild with apps/web_labeler/build_data*.py
+/NC Pipeline/apps/web_labeler/data*.js
 
 # Pipeline B: scripts
 !/NC Pipeline Improved/
